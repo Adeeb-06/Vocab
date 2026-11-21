@@ -65,7 +65,7 @@ type ApiResponse = {
   message?: string;
 };
 
-const LIMIT = 20;
+const LIMIT = 50;
 
 const patternLabels: Record<string, string> = {
   sentence_blank: "Sentence blank",
@@ -83,10 +83,12 @@ const patternLabels: Record<string, string> = {
 async function getClozes({
   page,
   status,
+  wordStatus,
   token,
 }: {
   page: number;
   status: string;
+  wordStatus: string;
   token: string;
 }): Promise<ApiResponse> {
   const params = new URLSearchParams({
@@ -100,6 +102,14 @@ async function getClozes({
 
   if (status === "verified") {
     params.set("isVerified", "true");
+  }
+
+  if (wordStatus === "verified") {
+    params.set("wordVerified", "true");
+  }
+
+  if (wordStatus === "unverified") {
+    params.set("wordVerified", "false");
   }
 
   const response = await fetch(
@@ -169,6 +179,7 @@ export default function ClozeReviewPage() {
 
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("pending");
+  const [wordStatus, setWordStatus] = useState("all");
   const [pattern, setPattern] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -191,7 +202,13 @@ export default function ClozeReviewPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["admin-clozes", page, status, auth.currentUser?.uid],
+    queryKey: [
+      "admin-clozes",
+      page,
+      status,
+      wordStatus,
+      auth.currentUser?.uid,
+    ],
 
     queryFn: async () => {
       const user = auth.currentUser;
@@ -205,6 +222,7 @@ export default function ClozeReviewPage() {
       return getClozes({
         page,
         status,
+        wordStatus,
         token,
       });
     },
@@ -226,6 +244,40 @@ export default function ClozeReviewPage() {
       });
     },
   });
+
+const bulkVerifyMutation = useMutation({
+  mutationFn: async (ids: string[]) => {
+    const results = await Promise.allSettled(
+      ids.map((id) => verifyCloze(id))
+    );
+
+    return {
+      successCount: results.filter(
+        (result) => result.status === "fulfilled"
+      ).length,
+      failedCount: results.filter(
+        (result) => result.status === "rejected"
+      ).length,
+    };
+  },
+
+  onSuccess: ({ successCount, failedCount }) => {
+    setBulkMessage(
+      failedCount === 0
+        ? `Successfully verified ${successCount} clozes.`
+        : `Verified ${successCount}; ${failedCount} failed.`
+    );
+  },
+
+  onSettled: async () => {
+    setSelectedIds([]);
+
+    await queryClient.invalidateQueries({
+      queryKey: ["admin-clozes"],
+    });
+  },
+});
+
 
   // If the last item on a page was removed,
   // move back to the previous page.
@@ -258,9 +310,14 @@ export default function ClozeReviewPage() {
         pattern === "all" ||
         cloze.pattern === pattern;
 
-      return matchesSearch && matchesPattern;
+      const matchesWordStatus =
+        wordStatus === "all" ||
+        (wordStatus === "verified" && cloze.word.isVerified) ||
+        (wordStatus === "unverified" && !cloze.word.isVerified);
+
+      return matchesSearch && matchesPattern && matchesWordStatus;
     });
-  }, [data, search, pattern]);
+  }, [data, search, pattern, wordStatus]);
 
   const clozes = data?.data ?? [];
 
@@ -274,6 +331,51 @@ export default function ClozeReviewPage() {
   const verifiedOnPage = clozes.filter(
     (cloze) => cloze.isVerified
   ).length;
+
+
+
+const [selectedIds, setSelectedIds] = useState<string[]>([]);
+const [bulkMessage, setBulkMessage] = useState("");
+
+const selectableClozes = filteredClozes.filter(
+  (cloze) => !cloze.isVerified
+);
+
+const selectedCount = selectableClozes.filter(
+  (cloze) => selectedIds.includes(cloze.id)
+).length;
+
+const allSelected =
+  selectableClozes.length > 0 &&
+  selectedCount === selectableClozes.length;
+
+const toggleSelectAll = () => {
+  if (allSelected) {
+    setSelectedIds((previous) =>
+      previous.filter(
+        (id) => !selectableClozes.some((cloze) => cloze.id === id)
+      )
+    );
+  } else {
+    setSelectedIds((previous) =>
+      Array.from(
+        new Set([
+          ...previous,
+          ...selectableClozes.map((cloze) => cloze.id),
+        ])
+      )
+    );
+  }
+};
+
+const toggleSelect = (id: string) => {
+  setSelectedIds((previous) =>
+    previous.includes(id)
+      ? previous.filter((item) => item !== id)
+      : [...previous, id]
+  );
+};
+
 
   // ----------------------------------
   // Authentication states
@@ -361,14 +463,14 @@ export default function ClozeReviewPage() {
 
         {/* Filters */}
         <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <div className="grid gap-3 md:grid-cols-[1fr_180px_200px]">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_160px_160px_180px]">
 
             <input
               type="search"
               placeholder="Search word, meaning or question..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm outline-none transition focus:border-gray-400 focus:ring-2 focus:ring-gray-100"
+              className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm outline-none transition focus:border-gray-400 focus:ring-2 focus:ring-gray-100 sm:col-span-2 lg:col-span-1"
             />
 
             <select
@@ -379,9 +481,22 @@ export default function ClozeReviewPage() {
               }}
               className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-400"
             >
-              <option value="pending">Pending review</option>
-              <option value="verified">Verified</option>
+              <option value="pending">Pending clozes</option>
+              <option value="verified">Verified clozes</option>
               <option value="all">All clozes</option>
+            </select>
+
+            <select
+              value={wordStatus}
+              onChange={(event) => {
+                setWordStatus(event.target.value);
+                setPage(1);
+              }}
+              className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-400"
+            >
+              <option value="all">All words</option>
+              <option value="verified">Verified words</option>
+              <option value="unverified">Unverified words</option>
             </select>
 
             <select
@@ -414,6 +529,7 @@ export default function ClozeReviewPage() {
                 setSearch("");
                 setPattern("all");
                 setStatus("pending");
+                setWordStatus("all");
                 setPage(1);
               }}
               className="font-medium text-gray-700 hover:text-black"
@@ -422,6 +538,59 @@ export default function ClozeReviewPage() {
             </button>
           </div>
         </div>
+
+{/* Bulk actions */}
+<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3">
+
+  <div className="flex items-center gap-3">
+    <input
+      type="checkbox"
+      checked={allSelected}
+      onChange={toggleSelectAll}
+      disabled={selectableClozes.length === 0}
+      className="h-4 w-4 cursor-pointer rounded border-gray-300 accent-gray-900"
+    />
+
+    <div>
+      <p className="text-sm font-medium text-gray-800">
+        Select all pending
+      </p>
+      <p className="text-xs text-gray-500">
+        {selectedCount} of {selectableClozes.length} pending selected
+      </p>
+    </div>
+  </div>
+
+  <button
+    onClick={() => {
+      bulkVerifyMutation.mutate(selectedIds.filter(
+        (id) => selectableClozes.some((cloze) => cloze.id === id)
+      ));
+    }}
+    disabled={
+      selectedCount === 0 ||
+      bulkVerifyMutation.isPending
+    }
+    className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
+  >
+    {bulkVerifyMutation.isPending
+      ? "Verifying..."
+      : `Verify selected (${selectedCount})`}
+  </button>
+</div>
+
+{bulkMessage && (
+  <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">
+    {bulkMessage}
+    <button
+      onClick={() => setBulkMessage("")}
+      className="text-gray-400 hover:text-gray-900"
+    >
+      ✕
+    </button>
+  </div>
+)}
+
 
         {/* Query error */}
         {isError && (
@@ -472,20 +641,27 @@ export default function ClozeReviewPage() {
         {/* Cards */}
         {!isLoading && !isError && filteredClozes.length > 0 && (
           <div className="space-y-4">
-            {filteredClozes.map((cloze, index) => (
-              <ClozeCard
-                key={cloze.id}
-                cloze={cloze}
-                index={(page - 1) * LIMIT + index + 1}
-                updating={
-                  verifyMutation.isPending &&
-                  verifyMutation.variables === cloze.id
-                }
-                onVerify={() => {
-                  verifyMutation.mutate(cloze.id);
-                }}
-              />
-            ))}
+         
+{filteredClozes.map((cloze, index) => (
+  <ClozeCard
+    key={cloze.id}
+    cloze={cloze}
+    index={(page - 1) * LIMIT + index + 1}
+    selected={selectedIds.includes(cloze.id)}
+    onSelect={() => toggleSelect(cloze.id)}
+    updating={
+      verifyMutation.isPending &&
+      verifyMutation.variables === cloze.id
+    }
+    onVerify={() => {
+      verifyMutation.mutate(cloze.id);
+      setSelectedIds((previous) =>
+        previous.filter((id) => id !== cloze.id)
+      );
+    }}
+  />
+))}
+
           </div>
         )}
 
@@ -565,211 +741,225 @@ function StatCard({
 // Cloze card
 // ----------------------------------
 
+
 function ClozeCard({
   cloze,
   index,
   updating,
   onVerify,
+  selected,
+  onSelect,
 }: {
   cloze: Cloze;
   index: number;
   updating: boolean;
   onVerify: () => void;
+  selected: boolean;
+  onSelect: () => void;
 }) {
   const verified = cloze.isVerified;
 
+
   return (
-    <article className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+   
+<article className="overflow-hidden rounded-lg border border-gray-200 bg-white">
 
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 sm:px-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-gray-400">
-            #{String(index).padStart(3, "0")}
-          </span>
+  {/* Header */}
+  <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-3 py-2">
+    <div className="flex items-center gap-2">
+      {!verified && (
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onSelect}
+          className="h-4 w-4 cursor-pointer rounded accent-gray-900"
+        />
+      )}
 
-          <span
-            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-              verified
-                ? "bg-green-50 text-green-700"
-                : "bg-amber-50 text-amber-700"
-            }`}
-          >
-            {verified ? "Verified" : "Pending review"}
-          </span>
+      <span className="text-[11px] text-gray-400">
+        #{String(index).padStart(3, "0")}
+      </span>
 
-          {!cloze.isActive && (
-            <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs text-gray-600">
-              Inactive
-            </span>
-          )}
-        </div>
+      <span
+        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+          verified
+            ? "bg-green-50 text-green-700"
+            : "bg-amber-50 text-amber-700"
+        }`}
+      >
+        {verified ? "Verified" : "Pending"}
+      </span>
+    </div>
 
-        <span className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
-          {patternLabels[cloze.pattern] || cloze.pattern}
+    <span className="rounded bg-gray-100 px-2 py-1 text-[10px] font-medium text-gray-600">
+      {patternLabels[cloze.pattern] || cloze.pattern}
+    </span>
+  </div>
+
+  {/* Content */}
+  <div className="space-y-3 p-3">
+
+    {/* Word context */}
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-base font-semibold tracking-tight">
+          {cloze.word.word}
+        </h2>
+
+        <span className="text-xs text-gray-400">
+          {cloze.sense.partOfSpeech}
+        </span>
+
+        <span
+          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+            cloze.word.isVerified
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
+              : "bg-amber-50 text-amber-700 border border-amber-200/60"
+          }`}
+        >
+          {cloze.word.isVerified ? "Word verified" : "Word unverified"}
         </span>
       </div>
 
-      <div className="space-y-5 p-4 sm:p-5">
+      <p className="mt-0.5 text-sm leading-5 text-gray-700">
+        {cloze.sense.meaningEn}
+      </p>
 
-        {/* Word context */}
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold tracking-tight">
-              {cloze.word.word}
-            </h2>
+      <p className="mt-0.5 text-xs text-gray-500">
+        {cloze.sense.meaningBn}
+      </p>
+    </div>
 
-            <span className="text-xs text-gray-400">
-              {cloze.sense.partOfSpeech}
+    {/* Question */}
+    <div className="rounded-md bg-gray-50 px-3 py-2.5">
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+        Question
+      </p>
+
+      <p className="text-sm leading-6 text-gray-800">
+        {cloze.prompt}
+      </p>
+    </div>
+
+    {/* Answer */}
+    <div className="rounded-md border border-green-100 bg-green-50/70 px-3 py-2.5">
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-green-700">
+        Correct answer
+      </p>
+
+      <p className="text-sm font-semibold text-green-800">
+        {cloze.answerText}
+      </p>
+
+      {cloze.acceptedAnswers.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {cloze.acceptedAnswers.map((answer, index) => (
+            <span
+              key={`${answer}-${index}`}
+              className="rounded border border-green-200 bg-white px-2 py-0.5 text-[11px] text-green-800"
+            >
+              {answer}
             </span>
-          </div>
-
-          <p className="mt-1 text-sm leading-relaxed text-gray-700">
-            {cloze.sense.meaningEn}
-          </p>
-
-          <p className="mt-1 text-sm text-gray-500">
-            {cloze.sense.meaningBn}
-          </p>
+          ))}
         </div>
+      )}
+    </div>
 
-        {/* Question */}
-        <div className="rounded-lg bg-gray-50 p-4">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-            Question
-          </p>
+    {/* Explanation */}
+    {cloze.explanation && (
+      <div>
+        <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+          Explanation
+        </p>
 
-          <p className="text-sm leading-7 text-gray-800 sm:text-base">
-            {cloze.prompt}
-          </p>
-        </div>
+        <p className="text-xs leading-5 text-gray-600">
+          {cloze.explanation}
+        </p>
+      </div>
+    )}
 
-        {/* Visible answer */}
-        <div className="rounded-lg border border-green-100 bg-green-50/70 p-4">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-green-700">
-            Correct answer
-          </p>
+    {/* Actions */}
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2">
+      <div className="flex items-center gap-2 text-[11px] text-gray-500">
+        <span>Difficulty: {cloze.difficultyLevel}/5</span>
+        <span>•</span>
+        <span>
+          {new Date(cloze.createdAt).toLocaleDateString()}
+        </span>
+      </div>
 
-          <p className="text-base font-semibold text-green-800">
-            {cloze.answerText}
-          </p>
-
-          {cloze.acceptedAnswers.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {cloze.acceptedAnswers.map((answer, index) => (
-                <span
-                  key={`${answer}-${index}`}
-                  className="rounded-md border border-green-200 bg-white px-2 py-1 text-xs text-green-800"
-                >
-                  {answer}
-                </span>
-              ))}
-            </div>
+      {!verified ? (
+        <button
+          onClick={onVerify}
+          disabled={updating}
+          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {updating ? (
+            <>
+              <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              Verifying...
+            </>
+          ) : (
+            <>✓ Verify cloze</>
           )}
-        </div>
+        </button>
+      ) : (
+        <span className="inline-flex items-center gap-1 rounded-md bg-green-50 px-3 py-1.5 text-xs font-medium text-green-700">
+          ✓ Verified
+        </span>
+      )}
+    </div>
 
-        {/* Explanation */}
-        {cloze.explanation && (
+    {/* Additional information */}
+    <details className="group border-t border-gray-100 pt-2">
+      <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-xs font-medium text-gray-500 hover:text-gray-900">
+        More details
+        <span className="transition group-open:rotate-180">
+          ↓
+        </span>
+      </summary>
+
+      <div className="mt-3 space-y-3 text-sm">
+
+        {cloze.example && (
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-gray-400">
-              Explanation
+            <p className="mb-1 text-[10px] font-semibold uppercase text-gray-400">
+              Original example
             </p>
 
-            <p className="text-sm leading-relaxed text-gray-600">
-              {cloze.explanation}
+            <p className="text-xs leading-5 text-gray-700">
+              {cloze.example.sentence}
             </p>
           </div>
         )}
 
-        {/* Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-          <div className="flex items-center gap-3 text-xs text-gray-500">
-            <span>
-              Difficulty: {cloze.difficultyLevel}/5
-            </span>
+        <DetailList
+          label="Synonyms"
+          values={cloze.sense.synonyms}
+        />
 
-            <span>•</span>
+        <DetailList
+          label="Antonyms"
+          values={cloze.sense.antonyms}
+        />
 
-            <span>
-              {new Date(cloze.createdAt).toLocaleDateString()}
-            </span>
-          </div>
+        <DetailList
+          label="Collocations"
+          values={cloze.sense.collocations}
+        />
 
-          {!verified ? (
-            <button
-              onClick={onVerify}
-              disabled={updating}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {updating ? (
-                <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  Verifying...
-                </>
-              ) : (
-                <>
-                  <span>✓</span>
-                  Verify cloze
-                </>
-              )}
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-2 rounded-lg bg-green-50 px-4 py-2.5 text-sm font-medium text-green-700">
-              ✓ Verified
-            </span>
-          )}
+        <div className="grid gap-2 border-t border-gray-100 pt-2 sm:grid-cols-2">
+          <IdField label="Word ID" value={cloze.word.id} />
+          <IdField label="Sense ID" value={cloze.sense.id} />
+          <IdField label="Cloze ID" value={cloze.id} />
         </div>
 
-        {/* Additional information */}
-        <details className="group border-t border-gray-100 pt-3">
-          <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-sm font-medium text-gray-600 hover:text-gray-900">
-            More details
-
-            <span className="transition group-open:rotate-180">
-              ↓
-            </span>
-          </summary>
-
-          <div className="mt-4 space-y-4 text-sm">
-
-            {cloze.example && (
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase text-gray-400">
-                  Original example
-                </p>
-
-                <p className="leading-relaxed text-gray-700">
-                  {cloze.example.sentence}
-                </p>
-              </div>
-            )}
-
-            <DetailList
-              label="Synonyms"
-              values={cloze.sense.synonyms}
-            />
-
-            <DetailList
-              label="Antonyms"
-              values={cloze.sense.antonyms}
-            />
-
-            <DetailList
-              label="Collocations"
-              values={cloze.sense.collocations}
-            />
-
-            <div className="grid gap-3 border-t border-gray-100 pt-3 sm:grid-cols-2">
-              <IdField label="Word ID" value={cloze.word.id} />
-              <IdField label="Sense ID" value={cloze.sense.id} />
-              <IdField label="Cloze ID" value={cloze.id} />
-            </div>
-
-          </div>
-        </details>
-
       </div>
-    </article>
+    </details>
+
+  </div>
+</article>
+
   );
 }
 

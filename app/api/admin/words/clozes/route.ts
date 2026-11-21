@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
     // 3. Optional filters
     const activeParam = searchParams.get("isActive");
     const verifiedParam = searchParams.get("isVerified");
+    const wordVerifiedParam =
+      searchParams.get("wordVerified") ?? searchParams.get("wordIsVerified");
 
     const isActive =
       activeParam === "true"
@@ -45,9 +47,23 @@ export async function GET(request: NextRequest) {
           ? false
           : undefined;
 
+    const wordIsVerified =
+      wordVerifiedParam === "true"
+        ? true
+        : wordVerifiedParam === "false"
+          ? false
+          : undefined;
+
     const where = {
       ...(isActive !== undefined && { isActive }),
       ...(isVerified !== undefined && { isVerified }),
+      ...(wordIsVerified !== undefined && {
+        word: {
+          is: {
+            isVerified: wordIsVerified,
+          },
+        },
+      }),
     };
 
     // 4. Fetch clozes and total count
