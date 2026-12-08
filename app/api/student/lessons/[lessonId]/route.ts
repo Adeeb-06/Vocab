@@ -78,6 +78,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
                   // Never expose answerText or acceptedAnswers.
                   clozes: {
                     where: {
+                      isActive: true,
                       isVerified: true,
                     },
                     select: {
@@ -104,6 +105,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
         select: {
           status: true,
           score: true,
+          lessonState: true,
           startedAt: true,
           completedAt: true,
         },

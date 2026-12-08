@@ -78,6 +78,7 @@ export async function POST(
         wordId: true,
         answerText: true,
         acceptedAnswers: true,
+        explanation: true,
         isActive: true,
         isVerified: true,
       },
@@ -212,6 +213,8 @@ export async function POST(
 
     return NextResponse.json({
       isCorrect,
+      correctAnswer: cloze.answerText,
+      explanation: cloze.explanation,
       progress: {
         box: result.progress.box,
         nextReviewAt: result.progress.nextReviewAt,

@@ -25,12 +25,45 @@ export async function PATCH(
 
     const body = await request.json();
 
-    if (typeof body.isVerified !== "boolean") {
+    if (
+      typeof body.isVerified !== "boolean" &&
+      typeof body.isActive !== "boolean"
+    ) {
       return NextResponse.json(
         {
           success: false,
-          message: "isVerified must be a boolean",
+          message: "Provide a boolean isVerified or isActive value.",
         },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.wordCloze.findUnique({
+      where: { id },
+      select: { isVerified: true, isActive: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, message: "Cloze not found." },
+        { status: 404 }
+      );
+    }
+
+    const isVerified =
+      typeof body.isVerified === "boolean"
+        ? body.isVerified
+        : existing.isVerified;
+    const isActive =
+      typeof body.isActive === "boolean"
+        ? body.isActive
+        : typeof body.isVerified === "boolean"
+          ? body.isVerified
+          : existing.isActive;
+
+    if (isActive && !isVerified) {
+      return NextResponse.json(
+        { success: false, message: "Verify a cloze before activating it." },
         { status: 400 }
       );
     }
@@ -38,20 +71,22 @@ export async function PATCH(
     const cloze = await prisma.wordCloze.update({
       where: { id },
       data: {
-        isVerified: body.isVerified,
+        isVerified,
+        isActive,
       },
       select: {
         id: true,
         isVerified: true,
+        isActive: true,
         updatedAt: true,
       },
     });
 
     return NextResponse.json({
       success: true,
-      message: body.isVerified
-        ? "Cloze verified successfully"
-        : "Cloze verification removed",
+      message: isActive
+        ? "Cloze verified and activated successfully"
+        : "Cloze deactivated successfully",
       data: cloze,
     });
   } catch (error) {

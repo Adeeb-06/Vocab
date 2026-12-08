@@ -49,9 +49,53 @@ export interface LessonDetailResponse {
   progress: {
     status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
     score: number | null;
+    lessonState: LessonResumeState | null;
     startedAt: string | null;
     completedAt: string | null;
   } | null;
+}
+
+export interface LessonClozeAnswerResult {
+  id: string;
+  prompt: string;
+  answer: string;
+  correctAnswer: string;
+  explanation: string | null;
+  isCorrect: boolean;
+}
+
+export interface LessonResumeState {
+  stage: number;
+  learningIndex: number;
+  practiceIndex: number;
+  practiceRetryIds: string[];
+  practiceCorrect: number;
+  practiceFirstPassMisses: string[];
+  practiceRetryMisses: string[];
+  practiceAnswer: string;
+  practiceFeedback: boolean | null;
+  clozeIndex: number;
+  clozeAnswers: LessonClozeAnswerResult[];
+  clozeAnswer: string;
+  clozeResult: LessonClozeAnswerResult | null;
+}
+
+export function createLessonResumeState(): LessonResumeState {
+  return {
+    stage: 0,
+    learningIndex: 0,
+    practiceIndex: 0,
+    practiceRetryIds: [],
+    practiceCorrect: 0,
+    practiceFirstPassMisses: [],
+    practiceRetryMisses: [],
+    practiceAnswer: "",
+    practiceFeedback: null,
+    clozeIndex: 0,
+    clozeAnswers: [],
+    clozeAnswer: "",
+    clozeResult: null,
+  };
 }
 
 export async function fetchLessonDetail(
@@ -88,6 +132,25 @@ export async function startStudentLesson(lessonId: string) {
   return data;
 }
 
+export async function saveStudentLessonState(
+  lessonId: string,
+  lessonState: LessonResumeState
+) {
+  const response = await fetch(`/api/student/lessons/${lessonId}/start`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lessonState }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || "Could not save your lesson progress.");
+  }
+
+  return data;
+}
+
 export async function submitLessonCloze(
   lessonId: string,
   clozeId: string,
@@ -111,6 +174,7 @@ export async function submitLessonCloze(
 
   return data as {
     isCorrect: boolean;
+    correctAnswer: string;
     explanation?: string | null;
     updateReason?: string;
   };

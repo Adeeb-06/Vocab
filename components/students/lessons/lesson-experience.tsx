@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,12 +10,13 @@ import { useStudentLesson } from "@/hooks/students/use-lesson-detail";
 
 import {
   completeStudentLesson,
+  createLessonResumeState,
+  saveStudentLessonState,
   startStudentLesson,
+  type LessonResumeState,
 } from "@/lib/student/lesson-detail";
 
-import AssessmentStage from "./stages/assessment-stage";
 import LearningStage from "./stages/learning-stage";
-import RecallStage from "./stages/recall-stage";
 import PracticeStage from "./stages/practice-stage";
 import ClozeStage from "./stages/cloze-stage";
 import ResultsStage from "./stages/results-stage";
@@ -25,9 +26,7 @@ interface Props {
 }
 
 const stages = [
-  "Assessment",
   "Learning",
-  "Recall",
   "Practice",
   "Cloze",
   "Results",
@@ -37,17 +36,15 @@ export default function LessonExperience({ lessonId }: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  console.log(lessonId, "iddddd")
-
   const { data, isLoading, isError, error, refetch } =
     useStudentLesson(lessonId);
 
-  const [stage, setStage] = useState(0);
-  const [knownIds, setKnownIds] = useState<string[]>([]);
-  const [recallCorrect, setRecallCorrect] = useState(0);
-  const [practiceCorrect, setPracticeCorrect] = useState(0);
-  const [clozeCorrect, setClozeCorrect] = useState(0);
-  const [clozeTotal, setClozeTotal] = useState(0);
+  const [localResumeState, setLocalResumeState] = useState<{ lessonId: string; state: LessonResumeState } | null>(null);
+  const resumeStateRef = useRef<LessonResumeState>(createLessonResumeState());
+  const localStateLessonId = useRef<string | null>(null);
+  const progressSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const progressSaveQueue = useRef<Promise<void>>(Promise.resolve());
+  const [progressSaveError, setProgressSaveError] = useState("");
 
   const [starting, setStarting] = useState(true);
   const [startError, setStartError] = useState("");
@@ -62,6 +59,10 @@ export default function LessonExperience({ lessonId }: Props) {
     async function start() {
       try {
         await startStudentLesson(lessonId);
+        await queryClient.invalidateQueries({
+          queryKey: ["student", "lesson", lessonId],
+          exact: true,
+        });
       } catch (error) {
         if (!cancelled) {
           setStartError(
@@ -78,23 +79,89 @@ export default function LessonExperience({ lessonId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lessonId]);
+  }, [lessonId, queryClient]);
 
   const words = useMemo(
     () => lesson?.items.map((item) => item.word) ?? [],
     [lesson]
   );
 
-  const unknownWords = useMemo(
-    () => words.filter((word) => !knownIds.includes(word.id)),
-    [words, knownIds]
+  const clozeQuestionCount = useMemo(
+    () => words.reduce((total, word) => total + word.clozes.length, 0),
+    [words]
   );
 
-  const totalQuestions =
-    unknownWords.length + words.length + clozeTotal;
+  const stored = data?.progress?.status === "IN_PROGRESS"
+    ? data.progress.lessonState
+    : null;
+  const storedResumeState = (() => {
+    const defaults = createLessonResumeState();
+    if (!stored) return defaults;
 
-  const answeredQuestions =
-    recallCorrect + practiceCorrect + clozeCorrect;
+    return {
+      ...defaults,
+      ...stored,
+      stage: Number.isInteger(stored.stage) ? Math.min(Math.max(stored.stage, 0), 3) : 0,
+      learningIndex: Number.isInteger(stored.learningIndex) ? Math.min(Math.max(stored.learningIndex, 0), Math.max(words.length - 1, 0)) : 0,
+      practiceIndex: Number.isInteger(stored.practiceIndex) ? Math.max(stored.practiceIndex, 0) : 0,
+      clozeIndex: Number.isInteger(stored.clozeIndex) ? Math.min(Math.max(stored.clozeIndex, 0), clozeQuestionCount) : 0,
+      practiceRetryIds: Array.isArray(stored.practiceRetryIds) ? stored.practiceRetryIds.filter((id) => words.some((word) => word.id === id)) : [],
+      practiceFirstPassMisses: Array.isArray(stored.practiceFirstPassMisses) ? stored.practiceFirstPassMisses.filter((id) => words.some((word) => word.id === id)) : [],
+      practiceRetryMisses: Array.isArray(stored.practiceRetryMisses) ? stored.practiceRetryMisses.filter((id) => words.some((word) => word.id === id)) : [],
+      clozeAnswers: Array.isArray(stored.clozeAnswers) ? stored.clozeAnswers : [],
+    } satisfies LessonResumeState;
+  })();
+
+  const resumeState = localResumeState?.lessonId === lessonId
+    ? localResumeState.state
+    : storedResumeState;
+  const stage = resumeState.stage;
+  const practiceCorrect = resumeState.practiceCorrect;
+  const reviewIds = resumeState.practiceRetryMisses;
+  const clozeCorrect = resumeState.clozeAnswers.filter((answer) => answer.isCorrect).length;
+  const clozeTotal = resumeState.clozeAnswers.length;
+
+  const enqueueProgressSave = useCallback((state: LessonResumeState) => {
+    progressSaveQueue.current = progressSaveQueue.current
+      .catch(() => undefined)
+      .then(() => saveStudentLessonState(lessonId, state))
+      .then(() => setProgressSaveError(""))
+      .catch((error: unknown) => {
+        setProgressSaveError(
+          error instanceof Error ? error.message : "Could not save your lesson progress."
+        );
+      });
+  }, [lessonId]);
+
+  const updateResumeState = useCallback((patch: Partial<LessonResumeState>) => {
+    const base = localStateLessonId.current === lessonId
+      ? resumeStateRef.current
+      : storedResumeState;
+    const next = { ...base, ...patch };
+    resumeStateRef.current = next;
+    localStateLessonId.current = lessonId;
+
+    if (progressSaveTimer.current) clearTimeout(progressSaveTimer.current);
+    progressSaveTimer.current = setTimeout(() => {
+      progressSaveTimer.current = null;
+      enqueueProgressSave(next);
+    }, 300);
+
+    setLocalResumeState({ lessonId, state: next });
+  }, [enqueueProgressSave, lessonId, storedResumeState]);
+
+  const flushProgressSave = useCallback(async () => {
+    if (progressSaveTimer.current) {
+      clearTimeout(progressSaveTimer.current);
+      progressSaveTimer.current = null;
+      enqueueProgressSave(resumeStateRef.current);
+    }
+    await progressSaveQueue.current;
+  }, [enqueueProgressSave]);
+
+  const totalQuestions = words.length + clozeTotal;
+
+  const answeredQuestions = practiceCorrect + clozeCorrect;
 
   const score = totalQuestions
     ? Math.round((answeredQuestions / totalQuestions) * 100)
@@ -105,6 +172,7 @@ export default function LessonExperience({ lessonId }: Props) {
     setSaveError("");
 
     try {
+      await flushProgressSave();
       await completeStudentLesson(lessonId, score);
 
       await Promise.all([
@@ -128,7 +196,7 @@ export default function LessonExperience({ lessonId }: Props) {
     }
   }
 
-  if (isLoading || starting) {
+  if (isLoading || starting || (!data && !isError)) {
     return (
       <div className="mx-auto max-w-2xl animate-pulse space-y-5">
         <div className="h-5 w-32 rounded bg-zinc-200" />
@@ -217,61 +285,45 @@ export default function LessonExperience({ lessonId }: Props) {
       </div>
 
       {stage === 0 && (
-        <AssessmentStage
+        <LearningStage
           words={words}
-          onContinue={(ids) => {
-            setKnownIds(ids);
-            setStage(1);
+          initialIndex={resumeState.learningIndex}
+          onProgress={(learningIndex) => updateResumeState({ learningIndex })}
+          onComplete={() => {
+            updateResumeState({ stage: 1 });
           }}
         />
       )}
 
       {stage === 1 && (
-        <LearningStage
-          words={unknownWords}
-          onComplete={() => setStage(2)}
+        <PracticeStage
+          words={words}
+          initialState={resumeState}
+          onProgress={updateResumeState}
+          onComplete={(correct, missedIds) => {
+            updateResumeState({
+              stage: 2,
+              practiceCorrect: correct,
+              practiceRetryMisses: missedIds,
+            });
+          }}
         />
       )}
 
       {stage === 2 && (
-        <RecallStage
-          words={unknownWords}
-          onComplete={(correct) => {
-            setRecallCorrect(correct);
-            setStage(3);
-          }}
+        <ClozeStage
+          lessonId={lessonId}
+          words={words}
+          initialState={resumeState}
+          onProgress={updateResumeState}
+          onComplete={() => updateResumeState({ stage: 3 })}
         />
       )}
 
       {stage === 3 && (
-        <PracticeStage
-          words={words}
-          onComplete={(correct) => {
-            setPracticeCorrect(correct);
-            setStage(4);
-          }}
-        />
-      )}
-
-      {stage === 4 && (
-        <ClozeStage
-          lessonId={lessonId}
-          words={words}
-          onComplete={(correct, total) => {
-            setClozeCorrect(correct);
-            setClozeTotal(total);
-            setStage(5);
-          }}
-        />
-      )}
-
-      {stage === 5 && (
         <>
           <ResultsStage
-            totalWords={words.length}
-            knownWords={knownIds.length}
-            recallCorrect={recallCorrect}
-            recallTotal={unknownWords.length}
+            reviewWords={words.filter((word) => reviewIds.includes(word.id)).map((word) => word.word)}
             practiceCorrect={practiceCorrect}
             practiceTotal={words.length}
             clozeCorrect={clozeCorrect}
@@ -286,6 +338,12 @@ export default function LessonExperience({ lessonId }: Props) {
             </p>
           )}
         </>
+      )}
+
+      {progressSaveError && (
+        <p role="alert" className="mt-4 text-center text-sm text-amber-700">
+          Your latest lesson position could not be saved: {progressSaveError}
+        </p>
       )}
     </div>
   );

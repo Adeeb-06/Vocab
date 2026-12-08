@@ -13,11 +13,15 @@ import type { LessonWord } from "@/lib/student/lesson-detail";
 
 interface Props {
   words: LessonWord[];
+  initialIndex: number;
+  onProgress: (index: number) => void;
   onComplete: () => void;
 }
 
-export default function LearningStage({ words, onComplete }: Props) {
-  const [index, setIndex] = useState(0);
+export default function LearningStage({ words, initialIndex, onProgress, onComplete }: Props) {
+  const [index, setIndex] = useState(() =>
+    words.length ? Math.min(Math.max(initialIndex, 0), words.length - 1) : 0
+  );
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
 
@@ -34,7 +38,7 @@ export default function LearningStage({ words, onComplete }: Props) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center">
         <h2 className="text-2xl font-bold">You know all these words!</h2>
-        <p className="mt-2 text-zinc-500">Let's move on to practice.</p>
+        <p className="mt-2 text-zinc-500">Let&apos;s move on to practice.</p>
 
         <button
           onClick={onComplete}
@@ -101,12 +105,13 @@ export default function LearningStage({ words, onComplete }: Props) {
   const goToWord = (nextIndex: number) => {
     stopAudio();
     setIndex(nextIndex);
+    onProgress(nextIndex);
   };
 
   return (
     <div className="mx-auto max-w-2xl">
       <p className="text-sm font-medium text-violet-600">
-        STAGE 2 · LEARNING
+        STAGE 1 · LEARNING
       </p>
 
       <div className="mt-4 flex items-center justify-between text-sm text-zinc-500">

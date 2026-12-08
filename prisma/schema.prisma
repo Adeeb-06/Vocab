@@ -197,6 +197,7 @@ model UserLessonProgress {
 
   status      LessonProgressStatus @default(NOT_STARTED)
   score       Float?
+  lessonState Json?
   startedAt   DateTime?
   completedAt DateTime?
 

@@ -787,7 +787,11 @@ function ClozeCard({
             : "bg-amber-50 text-amber-700"
         }`}
       >
-        {verified ? "Verified" : "Pending"}
+        {verified
+          ? cloze.isActive
+            ? "Verified"
+            : "Verified · inactive"
+          : "Pending"}
       </span>
     </div>
 
@@ -888,7 +892,7 @@ function ClozeCard({
         </span>
       </div>
 
-      {!verified ? (
+      {!verified || !cloze.isActive ? (
         <button
           onClick={onVerify}
           disabled={updating}
@@ -899,8 +903,10 @@ function ClozeCard({
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
               Verifying...
             </>
+          ) : verified ? (
+            "Activate cloze"
           ) : (
-            <>✓ Verify cloze</>
+            "✓ Verify cloze"
           )}
         </button>
       ) : (

@@ -6,20 +6,21 @@ import type { LessonWord } from "@/lib/student/lesson-detail";
 
 interface Props {
   words: LessonWord[];
-  onComplete: (correct: number) => void;
+  onComplete: (correct: number, missedIds: string[]) => void;
 }
 
 export default function RecallStage({ words, onComplete }: Props) {
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [correct, setCorrect] = useState(0);
+  const [missedIds, setMissedIds] = useState<string[]>([]);
 
   if (!words.length) {
     return (
       <div className="py-12 text-center">
         <h2 className="text-xl font-bold">Nothing to recall yet</h2>
         <button
-          onClick={() => onComplete(0)}
+          onClick={() => onComplete(0, [])}
           className="mt-5 rounded-xl bg-violet-600 px-5 py-3 text-white"
         >
           Continue
@@ -33,12 +34,14 @@ export default function RecallStage({ words, onComplete }: Props) {
 
   function answer(isCorrect: boolean) {
     const nextCorrect = correct + (isCorrect ? 1 : 0);
+    const nextMissed = isCorrect ? missedIds : [...missedIds, word.id];
 
     setCorrect(nextCorrect);
+    setMissedIds(nextMissed);
     setRevealed(false);
 
     if (index === words.length - 1) {
-      onComplete(nextCorrect);
+      onComplete(nextCorrect, nextMissed);
     } else {
       setIndex((current) => current + 1);
     }
