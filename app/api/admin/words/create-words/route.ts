@@ -76,6 +76,7 @@ export async function POST(request: NextRequest) {
       total: words.length,
       imported: 0,
       skipped: 0,
+      skipped_words: [] as string[],
       failed: 0,
       errors: [] as { index: number; word?: string; reason: string }[],
     };
@@ -103,7 +104,9 @@ export async function POST(request: NextRequest) {
         });
 
         if (existingWord) {
+     results.skipped_words.push(word);     
           results.skipped++;
+
           continue;
         }
 
@@ -144,6 +147,7 @@ export async function POST(request: NextRequest) {
           "code" in error &&
           error.code === "P2002"
         ) {
+          results.skipped_words.push(word);
           results.skipped++;
           continue;
         }

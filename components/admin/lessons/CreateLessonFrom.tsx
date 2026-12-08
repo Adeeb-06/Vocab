@@ -6,7 +6,15 @@ import { BookOpen, Layers, Loader2 } from "lucide-react";
 
 import { createLesson, fetchLessonOptions } from "@/lib/admin/lesson";
 
-export default function CreateLessonForm() {
+interface CreateLessonFormProps {
+  onSuccess?: () => void;
+  onCancel?: () => void;
+}
+
+export default function CreateLessonForm({
+  onSuccess,
+  onCancel,
+}: CreateLessonFormProps = {}) {
   const queryClient = useQueryClient();
 
   const [wordListId, setWordListId] = useState("");
@@ -33,6 +41,8 @@ export default function CreateLessonForm() {
 
     onSuccess: async (data) => {
       setSuccessMessage(data.message);
+      setTitle("");
+      setWordListId("");
 
       await Promise.all([
         queryClient.invalidateQueries({
@@ -42,6 +52,10 @@ export default function CreateLessonForm() {
           queryKey: ["admin-lessons"],
         }),
       ]);
+
+      if (onSuccess) {
+        onSuccess();
+      }
     },
   });
 
@@ -205,25 +219,38 @@ export default function CreateLessonForm() {
       )}
 
       {/* Submit */}
-      <button
-        type="submit"
-        disabled={
-          !wordListId ||
-          !title.trim() ||
-          createMutation.isPending ||
-          wordLists.length === 0
-        }
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-3 text-sm font-medium text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        {createMutation.isPending ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Creating lesson...
-          </>
-        ) : (
-          "Create draft lesson"
+      <div className="flex items-center gap-3">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={createMutation.isPending}
+            className="rounded-lg border border-gray-200 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Cancel
+          </button>
         )}
-      </button>
+
+        <button
+          type="submit"
+          disabled={
+            !wordListId ||
+            !title.trim() ||
+            createMutation.isPending ||
+            wordLists.length === 0
+          }
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-3 text-sm font-medium text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {createMutation.isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Creating lesson...
+            </>
+          ) : (
+            "Create draft lesson"
+          )}
+        </button>
+      </div>
 
       <p className="text-center text-xs text-gray-500">
         Lessons are created as drafts. You can publish them later.

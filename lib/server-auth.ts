@@ -43,7 +43,7 @@ export async function requirePageRole(role: "admin" | "user") {
   const user = await getCurrentUser();
 
   if (!user) {
-    redirect("/login");
+    redirect("/auth");
   }
 
   if (user.role !== role) {
@@ -61,7 +61,7 @@ export async function getDashboardPath() {
   const user = await getCurrentUser();
 
   if (!user) {
-    return "/login";
+    return "/auth";
   }
 
   return user.role === "admin"

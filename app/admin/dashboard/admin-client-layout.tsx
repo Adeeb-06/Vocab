@@ -86,8 +86,8 @@ export default function AdminClientLayout({
     icon: FiLayers,
   },
   {
-    label: "Create Lesson",
-    href: "/admin/dashboard/lesson/create",
+    label: "Lessons",
+    href: "/admin/dashboard/lesson",
     icon: FiBookOpen,
   },
 ];
