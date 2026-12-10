@@ -14,10 +14,12 @@ interface LessonCardProps {
 export default function LessonCard({ lesson }: LessonCardProps) {
   const completed = lesson.isCompleted;
   const unlocked = lesson.isUnlocked;
+  const stageLabels = ["Learning", "Practice", "Cloze", "Results"];
+  const currentStage = lesson.progressStage ?? 0;
 
   return (
     <div
-      className={`flex items-center gap-4 rounded-2xl border p-4 transition sm:p-5 ${
+      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border p-4 transition sm:gap-4 sm:p-5 ${
         completed
           ? "border-emerald-100 bg-emerald-50/40"
           : unlocked
@@ -66,22 +68,35 @@ export default function LessonCard({ lesson }: LessonCardProps) {
           )}
         </div>
 
-        <p className="mt-1 text-sm text-zinc-500">
-          {lesson.wordCount} words
-          {lesson.description ? ` · ${lesson.description}` : ""}
+        <p className="mt-1 line-clamp-2 text-sm leading-5 text-zinc-500">
+          {lesson.wordCount} words{lesson.description ? ` · ${lesson.description}` : ""}
         </p>
+        {lesson.status === "IN_PROGRESS" && (
+          <div className="mt-3 max-w-sm" aria-label={`Currently in ${stageLabels[currentStage]} stage, stage ${currentStage + 1} of 4`}>
+            <div className="mb-1.5 flex items-center justify-between text-xs text-zinc-500">
+              <span>{stageLabels[currentStage]} stage</span>
+              <span>Step {currentStage + 1} of 4</span>
+            </div>
+            <div className="grid grid-cols-4 gap-1" aria-hidden="true">
+              {stageLabels.map((label, index) => <span key={label} className={`h-1.5 rounded-full ${index <= currentStage ? "bg-violet-500" : "bg-zinc-200"}`} />)}
+            </div>
+          </div>
+        )}
+        {completed && lesson.score !== null && (
+          <p className="mt-2 text-xs font-medium text-emerald-700">Final score: {Math.round(lesson.score)}%</p>
+        )}
       </div>
 
       {unlocked ? (
         <Link
           href={`/dashboard/lessons/${lesson.id}`}
-          className={`flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-sm font-medium transition ${
+          className={`flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-semibold transition sm:px-3 sm:text-sm ${
             completed
               ? "text-emerald-700 hover:bg-emerald-100"
               : "bg-violet-600 text-white hover:bg-violet-700"
           }`}
         >
-          <span className="hidden sm:inline">
+          <span>
             {completed ? "Review" : lesson.status === "IN_PROGRESS" ? "Continue" : "Start"}
           </span>
           <FiChevronRight size={17} />

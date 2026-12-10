@@ -4,6 +4,7 @@ import { FiCheckCircle, FiClock, FiTarget } from "react-icons/fi";
 
 interface Props {
   reviewWords: string[];
+  extraCareWords: string[];
   practiceCorrect: number;
   practiceTotal: number;
   clozeCorrect: number;
@@ -14,6 +15,7 @@ interface Props {
 
 export default function ResultsStage({
   reviewWords,
+  extraCareWords,
   practiceCorrect,
   practiceTotal,
   clozeCorrect,
@@ -60,6 +62,14 @@ export default function ResultsStage({
           <p className="mt-1 text-sm text-zinc-500">These meanings are worth practicing again.</p>
           <div className="mt-4 flex flex-wrap gap-2">{reviewWords.map((word) => <span key={word} className="rounded-full bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800">{word}</span>)}</div>
         </> : <p className="mt-1 text-sm text-zinc-500">You answered every word practice question correctly.</p>}
+      </div>
+
+      <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+        <h2 className="font-semibold text-amber-950">Needs extra care</h2>
+        {extraCareWords.length ? <>
+          <p className="mt-1 text-sm text-amber-900">You missed both cloze questions for these words. Give them another look:</p>
+          <div className="mt-4 flex flex-wrap gap-2">{extraCareWords.map((word) => <span key={word} className="rounded-full border border-amber-200 bg-white px-3 py-1.5 text-sm font-semibold text-amber-900">{word}</span>)}</div>
+        </> : <p className="mt-1 text-sm text-amber-900">No words were missed on both cloze questions.</p>}
       </div>
 
       <button onClick={onFinish} disabled={saving} className="mt-6 w-full rounded-xl bg-violet-600 px-5 py-3.5 font-semibold text-white hover:bg-violet-700 disabled:opacity-50">{saving ? "Saving your progress..." : "Complete lesson"}</button>

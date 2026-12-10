@@ -152,7 +152,6 @@ async function main() {
           const uploadStream = bucket.openUploadStream(
             `${item.word}-${accent}.mp3`,
             {
-              contentType: "audio/mpeg",
               metadata: {
                 wordId: item.id,
                 word: item.word,

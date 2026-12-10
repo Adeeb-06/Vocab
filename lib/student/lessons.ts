@@ -6,6 +6,7 @@ export interface StudentLesson {
   wordCount: number;
   status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
   score: number | null;
+  progressStage: number | null;
   startedAt: string | null;
   completedAt: string | null;
   isUnlocked: boolean;

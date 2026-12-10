@@ -2,6 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+type LessonProgressRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  lessonNumber: number;
+  wordCount: number;
+  status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+  score: number | null;
+  progressStage: number | null;
+  startedAt: Date | null;
+  completedAt: Date | null;
+  isCompleted: boolean;
+  isUnlocked: boolean;
+  isCurrent: boolean;
+};
+
 export async function GET(request: NextRequest) {
   const auth = await requireApiRole(request, "user");
 
@@ -42,6 +58,7 @@ export async function GET(request: NextRequest) {
           select: {
             status: true,
             score: true,
+            lessonState: true,
             startedAt: true,
             completedAt: true,
           },
@@ -58,12 +75,18 @@ export async function GET(request: NextRequest) {
           slug: string;
           description: string | null;
         };
-        lessons: any[];
+        lessons: LessonProgressRow[];
       }
     >();
 
     for (const lesson of lessons) {
       const progress = lesson.progress[0] ?? null;
+      const savedState = progress?.lessonState;
+      const progressStage = progress?.status === "IN_PROGRESS"
+        && savedState && typeof savedState === "object" && !Array.isArray(savedState)
+        && "stage" in savedState && Number.isInteger(savedState.stage)
+        ? Math.min(3, Math.max(0, Number(savedState.stage)))
+        : null;
 
       if (!grouped.has(lesson.wordListId)) {
         grouped.set(lesson.wordListId, {
@@ -80,6 +103,7 @@ export async function GET(request: NextRequest) {
         wordCount: lesson._count.items,
         status: progress?.status ?? "NOT_STARTED",
         score: progress?.score ?? null,
+        progressStage,
         startedAt: progress?.startedAt ?? null,
         completedAt: progress?.completedAt ?? null,
         isCompleted: progress?.status === "COMPLETED",

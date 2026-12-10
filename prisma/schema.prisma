@@ -25,6 +25,12 @@ enum LessonProgressStatus {
   COMPLETED
 }
 
+enum ActiveRecallStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
 enum ClozePattern {
   sentence_blank
   meaning_blank
@@ -47,6 +53,7 @@ model User {
 
   lessonProgress UserLessonProgress[]
   wordProgress   UserWordProgress[]
+  activeRecallSession UserActiveRecallSession?
    answerAttempts UserAnswerAttempt[]
 
   createdAt   DateTime @default(now())
@@ -209,6 +216,25 @@ model UserLessonProgress {
 
   @@unique([userId, lessonId])
 
+}
+
+model UserActiveRecallSession {
+  id             String            @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String            @unique @db.ObjectId
+  dateKey        String
+  status         ActiveRecallStatus @default(NOT_STARTED)
+  wordIds        String[]           @default([])
+  reviewSnapshot Json?
+  sessionState   Json?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([dateKey, status])
+  @@map("user_active_recall_sessions")
 }
 
 

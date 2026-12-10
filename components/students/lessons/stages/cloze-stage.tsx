@@ -3,14 +3,21 @@
 import { useMemo, useState } from "react";
 import { FiArrowRight, FiCheckCircle, FiRefreshCw } from "react-icons/fi";
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
-import { submitLessonClozeAssessment } from "@/lib/student/lesson-detail";
+import type { LessonClozeAssessmentResult, LessonClozeSubmission } from "@/lib/student/lesson-detail";
 
 interface Props {
-  lessonId: string;
+  shuffleKey: string;
   words: LessonWord[];
+  submitAnswers: (answers: LessonClozeSubmission[]) => Promise<LessonClozeAssessmentResult>;
+  onRestart?: () => Promise<void>;
+  showRestartButton?: boolean;
+  stageLabel?: string;
+  heading?: string;
+  instructions?: string;
+  summaryTitle?: string;
+  continueLabel?: string;
   initialState: Pick<LessonResumeState, "clozeIndex" | "clozeAnswers" | "clozeAnswer" | "clozeResult">;
   onProgress: (patch: Partial<LessonResumeState>) => void;
-  onRestart: () => Promise<void>;
   onComplete: (correct: number, total: number) => void;
 }
 
@@ -23,7 +30,7 @@ interface AnswerResult {
   isCorrect: boolean;
 }
 
-export default function ClozeStage({ lessonId, words, initialState, onProgress, onRestart, onComplete }: Props) {
+export default function ClozeStage({ shuffleKey, words, submitAnswers, initialState, onProgress, onRestart, showRestartButton = true, stageLabel = "STAGE 3 · CLOZE CHALLENGE", heading = "Complete the sentence", instructions = "Answer each question. Your answers will be checked together when you submit the full cloze assessment.", summaryTitle = "CLOZE CHALLENGE COMPLETE", continueLabel = "Continue to lesson results", onComplete }: Props) {
   const questions = useMemo(
     () => {
       const remaining = words
@@ -35,7 +42,7 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
         .sort((left, right) => {
         const key = (id: string) => {
           let hash = 2166136261;
-          for (const character of `${lessonId}:${id}`) {
+          for (const character of `${shuffleKey}:${id}`) {
             hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
           }
           return hash >>> 0;
@@ -53,7 +60,7 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
       }
       return mixed;
     },
-    [lessonId, words]
+    [shuffleKey, words]
   );
   const [index, setIndex] = useState(() => Math.min(initialState.clozeIndex, questions.length));
   const [answer, setAnswer] = useState(initialState.clozeAnswer);
@@ -66,7 +73,7 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
   const [restartError, setRestartError] = useState("");
 
   async function restartFromStageOne() {
-    if (restarting || submitting) return;
+    if (!onRestart || restarting || submitting) return;
     setRestarting(true);
     setRestartError("");
     try {
@@ -104,8 +111,7 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
       setSubmitting(true);
       setError("");
       try {
-        const response = await submitLessonClozeAssessment(
-          lessonId,
+        const response = await submitAnswers(
           completedAnswers.map((item) => ({
             clozeId: item.id,
             answer: item.answer,
@@ -150,7 +156,7 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
   if (!questions.length) {
     return (
       <div className="mx-auto max-w-xl py-12 text-center">
-        <p className="text-sm font-medium text-violet-600">STAGE 3 · CLOZE CHALLENGE</p>
+        <p className="text-sm font-medium text-violet-600">{stageLabel}</p>
         <h2 className="mt-3 text-xl font-bold text-zinc-900">No cloze questions available yet</h2>
         <p className="mt-2 text-sm text-zinc-500">There are no verified cloze questions for this lesson. You can continue to your lesson results.</p>
         <button onClick={() => onComplete(0, 0)} className="mt-6 rounded-xl bg-violet-600 px-5 py-3 text-white">Continue</button>
@@ -167,8 +173,8 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
         <div className="rounded-3xl border border-zinc-200 bg-white p-7 text-center sm:p-9">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-violet-600"><FiCheckCircle size={28} /></div>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <p className="text-sm font-semibold text-violet-600">CLOZE CHALLENGE COMPLETE</p>
-            <button
+            <p className="text-sm font-semibold text-violet-600">{summaryTitle}</p>
+            {showRestartButton && <button
               type="button"
               onClick={restartFromStageOne}
               disabled={restarting}
@@ -176,7 +182,7 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
             >
               <FiRefreshCw size={13} />
               {restarting ? "Saving restart..." : "Start from Stage 1"}
-            </button>
+            </button>}
           </div>
           {restartError && <p role="alert" className="mt-2 text-sm text-red-600">{restartError}</p>}
           <h1 className="mt-2 text-3xl font-bold text-zinc-900">{correct} of {questions.length} correct</h1>
@@ -197,7 +203,7 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
           </div>
         </div>
 
-        <button onClick={() => onComplete(correct, questions.length)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3.5 font-semibold text-white">Continue to lesson results <FiArrowRight /></button>
+        <button onClick={() => onComplete(correct, questions.length)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3.5 font-semibold text-white">{continueLabel} <FiArrowRight /></button>
       </div>
     );
   }
@@ -209,8 +215,8 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
   return (
     <div className="mx-auto max-w-xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-medium text-violet-600">STAGE 3 · CLOZE CHALLENGE</p>
-        <button
+        <p className="text-sm font-medium text-violet-600">{stageLabel}</p>
+        {showRestartButton && <button
           type="button"
           onClick={restartFromStageOne}
           disabled={restarting || submitting}
@@ -218,11 +224,11 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
         >
           <FiRefreshCw size={13} />
           {restarting ? "Saving restart..." : "Start from Stage 1"}
-        </button>
+        </button>}
       </div>
       {restartError && <p role="alert" className="mt-2 text-sm text-red-600">{restartError}</p>}
-      <h1 className="mt-3 text-2xl font-bold text-zinc-900">Complete the sentence</h1>
-      <p className="mt-2 text-sm text-zinc-500">Answer each question. Your answers will be checked together when you submit the full cloze assessment.</p>
+      <h1 className="mt-3 text-2xl font-bold text-zinc-900">{heading}</h1>
+      <p className="mt-2 text-sm text-zinc-500">{instructions}</p>
 
       <div className="mt-7 rounded-3xl border border-zinc-200 bg-white p-7 sm:p-9">
         <div className="flex items-center justify-between text-xs text-zinc-400"><span>Question {index + 1} of {questions.length}</span><span>{question.pattern.replaceAll("_", " ")}</span></div>
@@ -264,10 +270,10 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
           <input value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ clozeAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && result === null && answer.trim() && !submitting && !restarting) saveAnswer(); }} disabled={result !== null || submitting || restarting} placeholder="Your answer..." autoComplete="off" className="mt-7 w-full rounded-xl border border-zinc-200 px-4 py-3 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 disabled:bg-zinc-50" />
         )}
 
-        {result && <div className="mt-4 rounded-xl bg-violet-50 p-4 text-sm text-violet-900">
+        {/* {result && <div className="mt-4 rounded-xl bg-violet-50 p-4 text-sm text-violet-900">
           <p className="font-semibold">Answer saved for the final check.</p>
           <p className="mt-1">Your score and feedback will appear after you submit all questions.</p>
-        </div>}
+        </div>} */}
         {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
       </div>
 

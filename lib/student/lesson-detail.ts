@@ -174,7 +174,7 @@ export interface LessonClozeAssessmentResult {
   }>;
   correctCount: number;
   totalCount: number;
-  progress: Array<{
+  progress?: Array<{
     wordId: string;
     box: number;
     isMastered: boolean;

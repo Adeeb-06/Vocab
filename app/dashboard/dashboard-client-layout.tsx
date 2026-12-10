@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import {
@@ -23,6 +24,11 @@ const dashboardLinks = [
     label: "My Lessons",
     href: "/dashboard/lessons",
     icon: FiBookOpen,
+  },
+  {
+    label: "Active Recall",
+    href: "/dashboard/active-recall",
+    icon: FiRefreshCw,
   },
 ];
 export default function DashboardLayout({
@@ -103,9 +109,12 @@ export default function DashboardLayout({
             </div>
           </div>
 
-          <img
+          <Image
             src={user.photoURL || avatarFallback}
             alt="Profile"
+            width={36}
+            height={36}
+            unoptimized
             referrerPolicy="no-referrer"
             className="h-9 w-9 rounded-full border border-zinc-200 object-cover"
           />

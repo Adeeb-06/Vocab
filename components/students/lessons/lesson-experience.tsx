@@ -12,6 +12,7 @@ import {
   completeStudentLesson,
   createLessonResumeState,
   saveStudentLessonState,
+  submitLessonClozeAssessment,
   startStudentLesson,
   type LessonResumeState,
 } from "@/lib/student/lesson-detail";
@@ -152,6 +153,18 @@ export default function LessonExperience({ lessonId }: Props) {
   const reviewIds = resumeState.practiceRetryMisses;
   const clozeCorrect = resumeState.clozeAnswers.filter((answer) => answer.isCorrect).length;
   const clozeTotal = resumeState.clozeAnswers.length;
+  const extraCareWordIds = useMemo(() => {
+    const wordIdByClozeId = new Map(
+      words.flatMap((word) => word.clozes.map((cloze) => [cloze.id, word.id] as const)),
+    );
+    const incorrectByWord = new Map<string, number>();
+    for (const answer of resumeState.clozeAnswers) {
+      if (answer.isCorrect) continue;
+      const wordId = wordIdByClozeId.get(answer.id);
+      if (wordId) incorrectByWord.set(wordId, (incorrectByWord.get(wordId) ?? 0) + 1);
+    }
+    return [...incorrectByWord.entries()].filter(([, count]) => count >= 2).map(([wordId]) => wordId);
+  }, [resumeState.clozeAnswers, words]);
   const currentBatch = wordBatches[resumeState.batchIndex] ?? [];
 
   const enqueueProgressSave = useCallback((state: LessonResumeState) => {
@@ -392,8 +405,9 @@ export default function LessonExperience({ lessonId }: Props) {
 
       {stage === 2 && (
         <ClozeStage
-          lessonId={lessonId}
+          shuffleKey={lessonId}
           words={words}
+          submitAnswers={(answers) => submitLessonClozeAssessment(lessonId, answers)}
           initialState={resumeState}
           onProgress={updateResumeState}
           onRestart={restartLessonFromStageOne}
@@ -405,6 +419,7 @@ export default function LessonExperience({ lessonId }: Props) {
         <>
           <ResultsStage
             reviewWords={words.filter((word) => reviewIds.includes(word.id)).map((word) => word.word)}
+            extraCareWords={words.filter((word) => extraCareWordIds.includes(word.id)).map((word) => word.word)}
             practiceCorrect={practiceCorrect}
             practiceTotal={words.length}
             clozeCorrect={clozeCorrect}
