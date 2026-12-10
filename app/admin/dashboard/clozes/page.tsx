@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   keepPreviousData,
   useMutation,
@@ -84,17 +84,30 @@ async function getClozes({
   page,
   status,
   wordStatus,
+  pattern,
+  search,
   token,
 }: {
   page: number;
   status: string;
   wordStatus: string;
+  pattern: string;
+  search: string;
   token: string;
 }): Promise<ApiResponse> {
   const params = new URLSearchParams({
     page: String(page),
     limit: String(LIMIT),
   });
+
+  // Search is handled by the API across the entire database.
+  if (search.trim()) {
+    params.set("search", search.trim());
+  }
+
+  if (pattern !== "all") {
+    params.set("pattern", pattern);
+  }
 
   if (status === "pending") {
     params.set("isVerified", "false");
@@ -182,6 +195,17 @@ export default function ClozeReviewPage() {
   const [wordStatus, setWordStatus] = useState("all");
   const [pattern, setPattern] = useState("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  // Debounce typing so we don't send an API request for every keystroke.
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [search]);
 
   // Firebase authentication
   useEffect(() => {
@@ -207,6 +231,8 @@ export default function ClozeReviewPage() {
       page,
       status,
       wordStatus,
+      pattern,
+      debouncedSearch,
       auth.currentUser?.uid,
     ],
 
@@ -223,6 +249,8 @@ export default function ClozeReviewPage() {
         page,
         status,
         wordStatus,
+        pattern,
+        search: debouncedSearch,
         token,
       });
     },
@@ -288,38 +316,14 @@ const bulkVerifyMutation = useMutation({
       data.data.length === 0 &&
       page > 1
     ) {
+      // After deleting the last row on a page, move back to the previous page.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPage((previous) => previous - 1);
     }
   }, [data, isFetching, page]);
 
-  // Client-side search and pattern filtering
-  const filteredClozes = useMemo(() => {
-    const clozes = data?.data ?? [];
-    const query = search.trim().toLowerCase();
-
-    return clozes.filter((cloze) => {
-      const matchesSearch =
-        !query ||
-        cloze.word.word.toLowerCase().includes(query) ||
-        cloze.prompt.toLowerCase().includes(query) ||
-        cloze.answerText.toLowerCase().includes(query) ||
-        cloze.sense.meaningEn.toLowerCase().includes(query) ||
-        cloze.sense.meaningBn.includes(query);
-
-      const matchesPattern =
-        pattern === "all" ||
-        cloze.pattern === pattern;
-
-      const matchesWordStatus =
-        wordStatus === "all" ||
-        (wordStatus === "verified" && cloze.word.isVerified) ||
-        (wordStatus === "unverified" && !cloze.word.isVerified);
-
-      return matchesSearch && matchesPattern && matchesWordStatus;
-    });
-  }, [data, search, pattern, wordStatus]);
-
   const clozes = data?.data ?? [];
+  const filteredClozes = clozes;
 
   const total = data?.pagination.total ?? 0;
   const totalPages = data?.pagination.totalPages ?? 1;
@@ -501,9 +505,10 @@ const toggleSelect = (id: string) => {
 
             <select
               value={pattern}
-              onChange={(event) =>
+              onChange={(event) => {
                 setPattern(event.target.value)
-              }
+                setPage(1);
+              }}
               className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-400"
             >
               <option value="all">All patterns</option>
@@ -520,13 +525,14 @@ const toggleSelect = (id: string) => {
 
           <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
             <span>
-              Showing {filteredClozes.length} of {clozes.length} loaded
-              questions
+              Showing {filteredClozes.length} of {total} matching clozes
+              {debouncedSearch ? ` · Search: "${debouncedSearch}"` : ""}
             </span>
 
             <button
               onClick={() => {
                 setSearch("");
+                setDebouncedSearch("");
                 setPattern("all");
                 setStatus("pending");
                 setWordStatus("all");

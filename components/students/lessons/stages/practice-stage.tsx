@@ -48,7 +48,7 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
   );
 
   if (!questions.length) {
-    return <div className="py-12 text-center"><h2 className="text-xl font-bold">No practice questions available</h2><button onClick={() => onComplete(0, [])} className="mt-5 rounded-xl bg-violet-600 px-5 py-3 text-white">Continue</button></div>;
+    return <div className="py-12 text-center"><h2 className="text-xl font-bold">No practice questions available</h2><button onClick={() => onComplete(initialState.practiceCorrect, initialState.practiceRetryMisses)} className="mt-5 rounded-xl bg-violet-600 px-5 py-3 text-white">Continue</button></div>;
   }
 
   const sense = word.senses[0];
@@ -90,10 +90,10 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
           practiceIndex: firstPassCount,
           practiceRetryIds: nextFirstMisses,
           practiceFirstPassMisses: nextFirstMisses,
-          practiceRetryMisses: [],
+          practiceRetryMisses: nextRetryMisses,
         });
       } else {
-        onComplete(nextCorrect, []);
+        onComplete(nextCorrect, Array.from(new Set(nextRetryMisses)));
       }
     } else if (index === questions.length - 1) {
       onComplete(nextCorrect, Array.from(new Set(nextRetryMisses)));
@@ -116,7 +116,7 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
         {sense?.meaningBn && <p className="mt-2 text-sm text-zinc-500">{sense.meaningBn}</p>}
 
         <div className="mt-6">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Words in this lesson</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Words in this round</p>
           <div className="grid max-h-40 grid-cols-2 gap-2 overflow-y-auto rounded-xl border border-zinc-100 bg-zinc-50 p-3 sm:grid-cols-3">
             {options.map((option) => (
               <button key={option.id} type="button" disabled={feedback !== null} onClick={() => { setAnswer(option.word); onProgress({ practiceAnswer: option.word }); }} className={`rounded-lg border px-3 py-2 text-left text-sm font-medium transition disabled:cursor-not-allowed ${answer === option.word ? "border-violet-400 bg-violet-100 text-violet-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-violet-300 hover:bg-violet-50"}`}>

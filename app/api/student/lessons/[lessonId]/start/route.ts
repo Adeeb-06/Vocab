@@ -126,6 +126,7 @@ export async function PATCH(
       typeof state === "object" &&
       !Array.isArray(state) &&
       Number.isInteger(state.stage) && state.stage >= 0 && state.stage <= 3 &&
+      Number.isInteger(state.batchIndex) && state.batchIndex >= 0 &&
       Number.isInteger(state.learningIndex) && state.learningIndex >= 0 &&
       Number.isInteger(state.practiceIndex) && state.practiceIndex >= 0 &&
       Number.isInteger(state.practiceCorrect) && state.practiceCorrect >= 0 &&

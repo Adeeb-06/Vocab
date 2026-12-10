@@ -3,6 +3,8 @@ export interface LessonCloze {
   pattern: string;
   prompt: string;
   difficultyLevel: number;
+  options: string[];
+  hint: string | null;
 }
 
 export interface LessonExample {
@@ -66,6 +68,7 @@ export interface LessonClozeAnswerResult {
 
 export interface LessonResumeState {
   stage: number;
+  batchIndex: number;
   learningIndex: number;
   practiceIndex: number;
   practiceRetryIds: string[];
@@ -75,6 +78,7 @@ export interface LessonResumeState {
   practiceAnswer: string;
   practiceFeedback: boolean | null;
   clozeIndex: number;
+  clozeOrderVersion: number;
   clozeAnswers: LessonClozeAnswerResult[];
   clozeAnswer: string;
   clozeResult: LessonClozeAnswerResult | null;
@@ -83,6 +87,7 @@ export interface LessonResumeState {
 export function createLessonResumeState(): LessonResumeState {
   return {
     stage: 0,
+    batchIndex: 0,
     learningIndex: 0,
     practiceIndex: 0,
     practiceRetryIds: [],
@@ -92,6 +97,7 @@ export function createLessonResumeState(): LessonResumeState {
     practiceAnswer: "",
     practiceFeedback: null,
     clozeIndex: 0,
+    clozeOrderVersion: 3,
     clozeAnswers: [],
     clozeAnswer: "",
     clozeResult: null,
@@ -151,33 +157,58 @@ export async function saveStudentLessonState(
   return data;
 }
 
-export async function submitLessonCloze(
+export interface LessonClozeSubmission {
+  clozeId: string;
+  answer: string;
+}
+
+export interface LessonClozeAssessmentResult {
+  answers: Array<{
+    clozeId: string;
+    wordId: string;
+    prompt: string;
+    answer: string;
+    correctAnswer: string;
+    explanation: string | null;
+    isCorrect: boolean;
+  }>;
+  correctCount: number;
+  totalCount: number;
+  progress: Array<{
+    wordId: string;
+    box: number;
+    isMastered: boolean;
+    nextReviewAt: string;
+    lapses: number;
+    updateReason:
+      | "RESET_TO_BOX_0"
+      | "ADVANCED"
+      | "MASTERED"
+      | "NOT_DUE"
+      | "ALREADY_MASTERED";
+  }>;
+}
+
+export async function submitLessonClozeAssessment(
   lessonId: string,
-  clozeId: string,
-  answer: string
-) {
+  answers: LessonClozeSubmission[]
+): Promise<LessonClozeAssessmentResult> {
   const response = await fetch(
-    `/api/student/lessons/${lessonId}/cloze`,
+    `/api/student/lessons/${lessonId}/cloze/review`,
     {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clozeId, answer }),
+      body: JSON.stringify({ answers }),
     }
   );
 
   const data = await response.json();
-
   if (!response.ok) {
-    throw new Error(data.error || "Could not submit your answer.");
+    throw new Error(data.error || "Could not submit the cloze assessment.");
   }
 
-  return data as {
-    isCorrect: boolean;
-    correctAnswer: string;
-    explanation?: string | null;
-    updateReason?: string;
-  };
+  return data as LessonClozeAssessmentResult;
 }
 
 export async function completeStudentLesson(

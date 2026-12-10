@@ -1,15 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FiArrowRight, FiCheck, FiCheckCircle, FiX } from "react-icons/fi";
+import { FiArrowRight, FiCheckCircle, FiRefreshCw } from "react-icons/fi";
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
-import { submitLessonCloze } from "@/lib/student/lesson-detail";
+import { submitLessonClozeAssessment } from "@/lib/student/lesson-detail";
 
 interface Props {
   lessonId: string;
   words: LessonWord[];
   initialState: Pick<LessonResumeState, "clozeIndex" | "clozeAnswers" | "clozeAnswer" | "clozeResult">;
   onProgress: (patch: Partial<LessonResumeState>) => void;
+  onRestart: () => Promise<void>;
   onComplete: (correct: number, total: number) => void;
 }
 
@@ -22,10 +23,37 @@ interface AnswerResult {
   isCorrect: boolean;
 }
 
-export default function ClozeStage({ lessonId, words, initialState, onProgress, onComplete }: Props) {
+export default function ClozeStage({ lessonId, words, initialState, onProgress, onRestart, onComplete }: Props) {
   const questions = useMemo(
-    () => words.flatMap((word) => word.clozes.map((cloze) => ({ ...cloze, word: word.word }))),
-    [words]
+    () => {
+      const remaining = words
+        .flatMap((word) =>
+        word.clozes
+          .slice(0, 2)
+          .map((cloze) => ({ ...cloze, word: word.word, wordId: word.id }))
+        )
+        .sort((left, right) => {
+        const key = (id: string) => {
+          let hash = 2166136261;
+          for (const character of `${lessonId}:${id}`) {
+            hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+          }
+          return hash >>> 0;
+        };
+        return key(left.id) - key(right.id) || left.id.localeCompare(right.id);
+        });
+
+      const mixed: typeof remaining = [];
+      while (remaining.length > 0) {
+        const previousWordId = mixed[mixed.length - 1]?.wordId;
+        const nextIndex = previousWordId
+          ? remaining.findIndex((question) => question.wordId !== previousWordId)
+          : 0;
+        mixed.push(remaining.splice(nextIndex < 0 ? 0 : nextIndex, 1)[0]);
+      }
+      return mixed;
+    },
+    [lessonId, words]
   );
   const [index, setIndex] = useState(() => Math.min(initialState.clozeIndex, questions.length));
   const [answer, setAnswer] = useState(initialState.clozeAnswer);
@@ -33,50 +61,90 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
   const [answers, setAnswers] = useState<AnswerResult[]>(initialState.clozeAnswers);
   const [showSummary, setShowSummary] = useState(() => questions.length > 0 && initialState.clozeIndex >= questions.length);
   const [submitting, setSubmitting] = useState(false);
+  const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState("");
+  const [restartError, setRestartError] = useState("");
 
-  async function checkAnswer() {
+  async function restartFromStageOne() {
+    if (restarting || submitting) return;
+    setRestarting(true);
+    setRestartError("");
+    try {
+      await onRestart();
+    } catch (err) {
+      setRestartError(err instanceof Error ? err.message : "Could not restart the lesson.");
+    } finally {
+      setRestarting(false);
+    }
+  }
+
+  function saveAnswer() {
     const question = questions[index];
     const submittedAnswer = answer.trim();
     if (!question || !submittedAnswer || submitting || result) return;
 
-    setSubmitting(true);
     setError("");
-    try {
-      const response = await submitLessonCloze(lessonId, question.id, submittedAnswer);
-      const answerResult: AnswerResult = {
-        id: question.id,
-        prompt: question.prompt,
-        answer: submittedAnswer,
-        correctAnswer: response.correctAnswer,
-        explanation: response.explanation ?? null,
-        isCorrect: response.isCorrect,
-      };
-      setResult(answerResult);
-      onProgress({ clozeAnswer: submittedAnswer, clozeResult: answerResult });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not check your answer. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
+    const answerResult: AnswerResult = {
+      id: question.id,
+      prompt: question.prompt,
+      answer: submittedAnswer,
+      correctAnswer: "",
+      explanation: null,
+      isCorrect: false,
+    };
+    setResult(answerResult);
+    onProgress({ clozeAnswer: submittedAnswer, clozeResult: answerResult });
   }
 
-  function nextQuestion() {
+  async function nextQuestion() {
     if (!result) return;
     const completedAnswers = [...answers, result];
+
+    if (index === questions.length - 1) {
+      setSubmitting(true);
+      setError("");
+      try {
+        const response = await submitLessonClozeAssessment(
+          lessonId,
+          completedAnswers.map((item) => ({
+            clozeId: item.id,
+            answer: item.answer,
+          })),
+        );
+        const checkedAnswers: AnswerResult[] = response.answers.map((item) => ({
+          id: item.clozeId,
+          prompt: item.prompt,
+          answer: item.answer,
+          correctAnswer: item.correctAnswer,
+          explanation: item.explanation,
+          isCorrect: item.isCorrect,
+        }));
+
+        setAnswers(checkedAnswers);
+        setShowSummary(true);
+        setIndex(questions.length);
+        setResult(null);
+        setAnswer("");
+        onProgress({
+          clozeIndex: questions.length,
+          clozeAnswers: checkedAnswers,
+          clozeAnswer: "",
+          clozeResult: null,
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not submit the cloze assessment. Please try again.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     setAnswers(completedAnswers);
     setResult(null);
     setAnswer("");
     setError("");
-
-    if (index === questions.length - 1) {
-      setShowSummary(true);
-      setIndex(questions.length);
-      onProgress({ clozeIndex: questions.length, clozeAnswers: completedAnswers, clozeAnswer: "", clozeResult: null });
-    } else {
-      setIndex((current) => current + 1);
-      onProgress({ clozeIndex: index + 1, clozeAnswers: completedAnswers, clozeAnswer: "", clozeResult: null });
-    }
+    setIndex((current) => current + 1);
+    onProgress({ clozeIndex: index + 1, clozeAnswers: completedAnswers, clozeAnswer: "", clozeResult: null });
   }
 
   if (!questions.length) {
@@ -84,7 +152,7 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
       <div className="mx-auto max-w-xl py-12 text-center">
         <p className="text-sm font-medium text-violet-600">STAGE 3 · CLOZE CHALLENGE</p>
         <h2 className="mt-3 text-xl font-bold text-zinc-900">No cloze questions available yet</h2>
-        <p className="mt-2 text-sm text-zinc-500">There are no active, verified cloze questions for this lesson. You can continue to your lesson results.</p>
+        <p className="mt-2 text-sm text-zinc-500">There are no verified cloze questions for this lesson. You can continue to your lesson results.</p>
         <button onClick={() => onComplete(0, 0)} className="mt-6 rounded-xl bg-violet-600 px-5 py-3 text-white">Continue</button>
       </div>
     );
@@ -98,7 +166,19 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
       <div className="mx-auto max-w-2xl">
         <div className="rounded-3xl border border-zinc-200 bg-white p-7 text-center sm:p-9">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-violet-600"><FiCheckCircle size={28} /></div>
-          <p className="mt-5 text-sm font-semibold text-violet-600">CLOZE CHALLENGE COMPLETE</p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <p className="text-sm font-semibold text-violet-600">CLOZE CHALLENGE COMPLETE</p>
+            <button
+              type="button"
+              onClick={restartFromStageOne}
+              disabled={restarting}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
+            >
+              <FiRefreshCw size={13} />
+              {restarting ? "Saving restart..." : "Start from Stage 1"}
+            </button>
+          </div>
+          {restartError && <p role="alert" className="mt-2 text-sm text-red-600">{restartError}</p>}
           <h1 className="mt-2 text-3xl font-bold text-zinc-900">{correct} of {questions.length} correct</h1>
           <p className="mt-2 text-zinc-500">Your cloze score is {percentage}%.</p>
         </div>
@@ -123,25 +203,75 @@ export default function ClozeStage({ lessonId, words, initialState, onProgress, 
   }
 
   const question = questions[index];
+  const questionOptions = question.options ?? [];
+  const hasChoices = ["multiple_choice", "collocation_blank", "sentence_blank"].includes(question.pattern)
+    && questionOptions.length >= 2;
   return (
     <div className="mx-auto max-w-xl">
-      <p className="text-sm font-medium text-violet-600">STAGE 3 · CLOZE CHALLENGE</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-violet-600">STAGE 3 · CLOZE CHALLENGE</p>
+        <button
+          type="button"
+          onClick={restartFromStageOne}
+          disabled={restarting || submitting}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
+        >
+          <FiRefreshCw size={13} />
+          {restarting ? "Saving restart..." : "Start from Stage 1"}
+        </button>
+      </div>
+      {restartError && <p role="alert" className="mt-2 text-sm text-red-600">{restartError}</p>}
       <h1 className="mt-3 text-2xl font-bold text-zinc-900">Complete the sentence</h1>
-      <p className="mt-2 text-sm text-zinc-500">Use the context to fill in the missing word. Your answer is checked against the accepted answers for this question.</p>
+      <p className="mt-2 text-sm text-zinc-500">Answer each question. Your answers will be checked together when you submit the full cloze assessment.</p>
 
       <div className="mt-7 rounded-3xl border border-zinc-200 bg-white p-7 sm:p-9">
         <div className="flex items-center justify-between text-xs text-zinc-400"><span>Question {index + 1} of {questions.length}</span><span>{question.pattern.replaceAll("_", " ")}</span></div>
         <p className="mt-7 text-lg font-medium leading-8 text-zinc-900">{question.prompt}</p>
-        <input value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ clozeAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && result === null && answer.trim() && !submitting) checkAnswer(); }} disabled={result !== null || submitting} placeholder="Your answer..." autoComplete="off" className="mt-7 w-full rounded-xl border border-zinc-200 px-4 py-3 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 disabled:bg-zinc-50" />
+        {question.pattern === "meaning_blank" && question.hint && (
+          <p role="note" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <span className="font-semibold">Hint:</span> {question.hint}
+          </p>
+        )}
+        {hasChoices ? (
+          <div role="group" aria-label="Answer choices" className="mt-7 grid gap-3">
+            {questionOptions.map((option, optionIndex) => {
+              const selected = answer === option;
+              return (
+                <button
+                  key={`${question.id}-${option}`}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={result !== null || submitting || restarting}
+                  onClick={() => {
+                    setAnswer(option);
+                    onProgress({ clozeAnswer: option });
+                  }}
+                  className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition ${
+                    selected
+                      ? "border-violet-500 bg-violet-50 text-violet-900"
+                      : "border-zinc-200 bg-white text-zinc-800 hover:border-violet-300"
+                  } disabled:cursor-default`}
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600">
+                    {String.fromCharCode(65 + optionIndex)}
+                  </span>
+                  <span>{option}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <input value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ clozeAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && result === null && answer.trim() && !submitting && !restarting) saveAnswer(); }} disabled={result !== null || submitting || restarting} placeholder="Your answer..." autoComplete="off" className="mt-7 w-full rounded-xl border border-zinc-200 px-4 py-3 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 disabled:bg-zinc-50" />
+        )}
 
-        {result && <div className={`mt-4 rounded-xl p-4 text-sm ${result.isCorrect ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>
-          <p className="flex items-center gap-2 font-semibold">{result.isCorrect ? <FiCheck /> : <FiX />}{result.isCorrect ? "Correct answer!" : `Not quite. The answer is ${result.correctAnswer}.`}</p>
-          {result.explanation && <p className="mt-2">{result.explanation}</p>}
+        {result && <div className="mt-4 rounded-xl bg-violet-50 p-4 text-sm text-violet-900">
+          <p className="font-semibold">Answer saved for the final check.</p>
+          <p className="mt-1">Your score and feedback will appear after you submit all questions.</p>
         </div>}
         {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
       </div>
 
-      {result ? <button onClick={nextQuestion} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white">{index === questions.length - 1 ? "See cloze results" : "Next question"} <FiArrowRight /></button> : <button onClick={checkAnswer} disabled={!answer.trim() || submitting} className="mt-5 w-full rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{submitting ? "Checking answer..." : "Check answer"}</button>}
+      {result ? <button onClick={nextQuestion} disabled={submitting || restarting} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:cursor-wait disabled:opacity-60">{submitting ? "Checking all answers..." : index === questions.length - 1 ? "Submit all answers" : "Next question"} <FiArrowRight /></button> : <button onClick={saveAnswer} disabled={!answer.trim() || submitting || restarting} className="mt-5 w-full rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Save answer</button>}
     </div>
   );
 }

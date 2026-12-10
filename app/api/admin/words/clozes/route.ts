@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { ClozePattern, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 
@@ -32,6 +33,8 @@ export async function GET(request: NextRequest) {
     const verifiedParam = searchParams.get("isVerified");
     const wordVerifiedParam =
       searchParams.get("wordVerified") ?? searchParams.get("wordIsVerified");
+    const search = searchParams.get("search")?.trim().slice(0, 120) ?? "";
+    const patternParam = searchParams.get("pattern");
 
     const isActive =
       activeParam === "true"
@@ -54,15 +57,40 @@ export async function GET(request: NextRequest) {
           ? false
           : undefined;
 
-    const where = {
+    const pattern = Object.values(ClozePattern).includes(
+      patternParam as ClozePattern,
+    )
+      ? (patternParam as ClozePattern)
+      : undefined;
+    const containsSearch = {
+      contains: search,
+      mode: "insensitive" as const,
+    };
+
+    const where: Prisma.WordClozeWhereInput = {
       ...(isActive !== undefined && { isActive }),
       ...(isVerified !== undefined && { isVerified }),
+      ...(pattern !== undefined && { pattern }),
       ...(wordIsVerified !== undefined && {
         word: {
           is: {
             isVerified: wordIsVerified,
           },
         },
+      }),
+      ...(search && {
+        OR: [
+          { prompt: containsSearch },
+          { answerText: containsSearch },
+          { acceptedAnswers: { has: search } },
+          { explanation: containsSearch },
+          { word: { is: { word: containsSearch } } },
+          { sense: { is: { meaningEn: containsSearch } } },
+          { sense: { is: { meaningBn: containsSearch } } },
+          { sense: { is: { synonyms: { has: search } } } },
+          { sense: { is: { collocations: { has: search } } } },
+          { example: { is: { sentence: containsSearch } } },
+        ],
       }),
     };
 
@@ -81,7 +109,6 @@ export async function GET(request: NextRequest) {
               id: true,
               word: true,
               difficulty: true,
-              isActive: true,
               isVerified: true,
             },
           },

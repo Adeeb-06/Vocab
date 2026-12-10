@@ -86,6 +86,14 @@ export default function LessonExperience({ lessonId }: Props) {
     [lesson]
   );
 
+  const wordBatches = useMemo(() => {
+    const batches: (typeof words)[] = [];
+    for (let offset = 0; offset < words.length; offset += 5) {
+      batches.push(words.slice(offset, offset + 5));
+    }
+    return batches;
+  }, [words]);
+
   const clozeQuestionCount = useMemo(
     () => words.reduce((total, word) => total + word.clozes.length, 0),
     [words]
@@ -96,19 +104,43 @@ export default function LessonExperience({ lessonId }: Props) {
     : null;
   const storedResumeState = (() => {
     const defaults = createLessonResumeState();
-    if (!stored) return defaults;
+    if (!stored || !Number.isInteger(stored.batchIndex)) return defaults;
+
+    const batchIndex = Math.min(
+      Math.max(stored.batchIndex, 0),
+      Math.max(wordBatches.length - 1, 0)
+    );
+    const currentBatch = wordBatches[batchIndex] ?? [];
+    const resetLegacyClozeProgress =
+      (stored.stage === 2 || stored.stage === 3) && stored.clozeOrderVersion !== 3;
 
     return {
       ...defaults,
       ...stored,
-      stage: Number.isInteger(stored.stage) ? Math.min(Math.max(stored.stage, 0), 3) : 0,
-      learningIndex: Number.isInteger(stored.learningIndex) ? Math.min(Math.max(stored.learningIndex, 0), Math.max(words.length - 1, 0)) : 0,
+      stage: resetLegacyClozeProgress && stored.stage === 3
+        ? 2
+        : Number.isInteger(stored.stage)
+          ? Math.min(Math.max(stored.stage, 0), 3)
+          : 0,
+      batchIndex,
+      learningIndex: Number.isInteger(stored.learningIndex) ? Math.min(Math.max(stored.learningIndex, 0), Math.max(currentBatch.length - 1, 0)) : 0,
       practiceIndex: Number.isInteger(stored.practiceIndex) ? Math.max(stored.practiceIndex, 0) : 0,
-      clozeIndex: Number.isInteger(stored.clozeIndex) ? Math.min(Math.max(stored.clozeIndex, 0), clozeQuestionCount) : 0,
-      practiceRetryIds: Array.isArray(stored.practiceRetryIds) ? stored.practiceRetryIds.filter((id) => words.some((word) => word.id === id)) : [],
-      practiceFirstPassMisses: Array.isArray(stored.practiceFirstPassMisses) ? stored.practiceFirstPassMisses.filter((id) => words.some((word) => word.id === id)) : [],
+      clozeIndex: resetLegacyClozeProgress
+        ? 0
+        : Number.isInteger(stored.clozeIndex)
+          ? Math.min(Math.max(stored.clozeIndex, 0), clozeQuestionCount)
+          : 0,
+      clozeOrderVersion: 3,
+      practiceRetryIds: Array.isArray(stored.practiceRetryIds) ? stored.practiceRetryIds.filter((id) => currentBatch.some((word) => word.id === id)) : [],
+      practiceFirstPassMisses: Array.isArray(stored.practiceFirstPassMisses) ? stored.practiceFirstPassMisses.filter((id) => currentBatch.some((word) => word.id === id)) : [],
       practiceRetryMisses: Array.isArray(stored.practiceRetryMisses) ? stored.practiceRetryMisses.filter((id) => words.some((word) => word.id === id)) : [],
-      clozeAnswers: Array.isArray(stored.clozeAnswers) ? stored.clozeAnswers : [],
+      clozeAnswers: resetLegacyClozeProgress
+        ? []
+        : Array.isArray(stored.clozeAnswers)
+          ? stored.clozeAnswers
+          : [],
+      clozeAnswer: resetLegacyClozeProgress ? "" : stored.clozeAnswer,
+      clozeResult: resetLegacyClozeProgress ? null : stored.clozeResult,
     } satisfies LessonResumeState;
   })();
 
@@ -120,6 +152,7 @@ export default function LessonExperience({ lessonId }: Props) {
   const reviewIds = resumeState.practiceRetryMisses;
   const clozeCorrect = resumeState.clozeAnswers.filter((answer) => answer.isCorrect).length;
   const clozeTotal = resumeState.clozeAnswers.length;
+  const currentBatch = wordBatches[resumeState.batchIndex] ?? [];
 
   const enqueueProgressSave = useCallback((state: LessonResumeState) => {
     progressSaveQueue.current = progressSaveQueue.current
@@ -158,6 +191,33 @@ export default function LessonExperience({ lessonId }: Props) {
     }
     await progressSaveQueue.current;
   }, [enqueueProgressSave]);
+
+  const restartLessonFromStageOne = useCallback(async () => {
+    if (progressSaveTimer.current) {
+      clearTimeout(progressSaveTimer.current);
+      progressSaveTimer.current = null;
+    }
+    await progressSaveQueue.current.catch(() => undefined);
+
+    const freshState = createLessonResumeState();
+    resumeStateRef.current = freshState;
+    localStateLessonId.current = lessonId;
+    setLocalResumeState({ lessonId, state: freshState });
+    setProgressSaveError("");
+
+    try {
+      await saveStudentLessonState(lessonId, freshState);
+      await queryClient.invalidateQueries({
+        queryKey: ["student", "lesson", lessonId],
+        exact: true,
+      });
+    } catch (error) {
+      setProgressSaveError(
+        error instanceof Error ? error.message : "Could not save the lesson restart."
+      );
+      throw error;
+    }
+  }, [lessonId, queryClient]);
 
   const totalQuestions = words.length + clozeTotal;
 
@@ -264,6 +324,7 @@ export default function LessonExperience({ lessonId }: Props) {
             </h1>
             <p className="mt-1 text-sm text-zinc-500">
               {words.length} words · {stages[stage]}
+              {stage < 2 && ` · Batch ${resumeState.batchIndex + 1} of ${wordBatches.length}`}
             </p>
           </div>
 
@@ -286,7 +347,7 @@ export default function LessonExperience({ lessonId }: Props) {
 
       {stage === 0 && (
         <LearningStage
-          words={words}
+          words={currentBatch}
           initialIndex={resumeState.learningIndex}
           onProgress={(learningIndex) => updateResumeState({ learningIndex })}
           onComplete={() => {
@@ -297,15 +358,34 @@ export default function LessonExperience({ lessonId }: Props) {
 
       {stage === 1 && (
         <PracticeStage
-          words={words}
+          words={currentBatch}
           initialState={resumeState}
           onProgress={updateResumeState}
           onComplete={(correct, missedIds) => {
-            updateResumeState({
-              stage: 2,
-              practiceCorrect: correct,
-              practiceRetryMisses: missedIds,
-            });
+            const isLastBatch = resumeState.batchIndex >= wordBatches.length - 1;
+            updateResumeState(isLastBatch
+              ? {
+                  stage: 2,
+                  practiceCorrect: correct,
+                  practiceRetryMisses: missedIds,
+                  practiceIndex: 0,
+                  practiceRetryIds: [],
+                  practiceFirstPassMisses: [],
+                  practiceAnswer: "",
+                  practiceFeedback: null,
+                }
+              : {
+                  stage: 0,
+                  batchIndex: resumeState.batchIndex + 1,
+                  learningIndex: 0,
+                  practiceIndex: 0,
+                  practiceRetryIds: [],
+                  practiceCorrect: correct,
+                  practiceFirstPassMisses: [],
+                  practiceRetryMisses: missedIds,
+                  practiceAnswer: "",
+                  practiceFeedback: null,
+                });
           }}
         />
       )}
@@ -316,6 +396,7 @@ export default function LessonExperience({ lessonId }: Props) {
           words={words}
           initialState={resumeState}
           onProgress={updateResumeState}
+          onRestart={restartLessonFromStageOne}
           onComplete={() => updateResumeState({ stage: 3 })}
         />
       )}
