@@ -192,6 +192,7 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+
 export async function DELETE(request: NextRequest) {
   const auth = await requireApiRole(request, "admin");
   if (!auth.ok) return auth.response;
@@ -207,37 +208,69 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    // Safely unassign words from this lesson first so they return to the word list pool
-    await prisma.wordListItem.updateMany({
-      where: { lessonId: id },
-      data: {
-        lessonId: null,
-        lessonOrder: null,
+    const deleted = await prisma.$transaction(
+      async (tx) => {
+        // Confirm the lesson exists.
+        const lesson = await tx.lesson.findUnique({
+          where: { id },
+          select: { id: true },
+        });
+
+        if (!lesson) return false;
+
+        // 1. Return words to the word-list pool.
+        // Preserve WordListItem and its Word relationship.
+        await tx.wordListItem.updateMany({
+          where: { lessonId: id },
+          data: {
+            lessonId: null,
+            lessonOrder: null,
+          },
+        });
+
+        // 2. Permanently delete all student attempts
+        // associated with this lesson.
+        await tx.userAnswerAttempt.deleteMany({
+          where: { lessonId: id },
+        });
+
+        // 3. Delete all student progress and saved lessonState.
+        await tx.userLessonProgress.deleteMany({
+          where: { lessonId: id },
+        });
+
+        // 4. Permanently delete the lesson itself.
+        await tx.lesson.delete({
+          where: { id },
+        });
+
+        return true;
       },
-    });
+      {
+        maxWait: 10_000,
+        timeout: 20_000,
+      },
+    );
 
-    // Delete associated student progress and attempts for this lesson
-    await prisma.userLessonProgress.deleteMany({
-      where: { lessonId: id },
-    });
-
-    await prisma.userAnswerAttempt.deleteMany({
-      where: { lessonId: id },
-    });
-
-    await prisma.lesson.delete({
-      where: { id },
-    });
+    if (!deleted) {
+      return NextResponse.json(
+        { message: "Lesson not found." },
+        { status: 404 },
+      );
+    }
 
     return NextResponse.json({
+      success: true,
       message:
-        "Lesson deleted successfully. Words have been returned to the pool.",
+        "Lesson and all lesson-specific student data deleted. Words and global learning progress were preserved.",
     });
   } catch (error) {
     console.error("DELETE ADMIN LESSON ERROR:", error);
+
     return NextResponse.json(
-      { message: "Failed to delete lesson." },
+      { message: "Failed to delete lesson. No partial deletion was committed." },
       { status: 500 },
     );
   }
 }
+

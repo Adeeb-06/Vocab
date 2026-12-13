@@ -125,18 +125,23 @@ export async function PATCH(
       state &&
       typeof state === "object" &&
       !Array.isArray(state) &&
-      Number.isInteger(state.stage) && state.stage >= 0 && state.stage <= 3 &&
+      Number.isInteger(state.stage) && state.stage >= 0 && state.stage <= 4 &&
       Number.isInteger(state.batchIndex) && state.batchIndex >= 0 &&
       Number.isInteger(state.learningIndex) && state.learningIndex >= 0 &&
       Number.isInteger(state.practiceIndex) && state.practiceIndex >= 0 &&
       Number.isInteger(state.practiceCorrect) && state.practiceCorrect >= 0 &&
+      Number.isInteger(state.synonymIndex) && state.synonymIndex >= 0 &&
       Number.isInteger(state.clozeIndex) && state.clozeIndex >= 0 &&
       Array.isArray(state.practiceRetryIds) &&
       Array.isArray(state.practiceFirstPassMisses) &&
       Array.isArray(state.practiceRetryMisses) &&
+      Array.isArray(state.synonymAnswers) &&
       Array.isArray(state.clozeAnswers) &&
       typeof state.practiceAnswer === "string" &&
       (state.practiceFeedback === null || typeof state.practiceFeedback === "boolean") &&
+      typeof state.synonymAnswer === "string" &&
+      (state.synonymFeedback === null || typeof state.synonymFeedback === "boolean") &&
+      state.stageFlowVersion === 2 &&
       typeof state.clozeAnswer === "string" &&
       (state.clozeResult === null || typeof state.clozeResult === "object");
 

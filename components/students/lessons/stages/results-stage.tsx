@@ -9,6 +9,8 @@ interface Props {
   practiceTotal: number;
   clozeCorrect: number;
   clozeTotal: number;
+  synonymCorrect: number;
+  synonymTotal: number;
   saving: boolean;
   onFinish: () => void;
 }
@@ -20,14 +22,17 @@ export default function ResultsStage({
   practiceTotal,
   clozeCorrect,
   clozeTotal,
+  synonymCorrect,
+  synonymTotal,
   saving,
   onFinish,
 }: Props) {
-  const correct = practiceCorrect + clozeCorrect;
-  const attempted = practiceTotal + clozeTotal;
+  const correct = practiceCorrect + synonymCorrect + clozeCorrect;
+  const attempted = practiceTotal + synonymTotal + clozeTotal;
   const score = attempted ? Math.round((correct / attempted) * 100) : 0;
   const performance = [
     ["Word practice", practiceCorrect, practiceTotal],
+    ["Synonyms & antonyms", synonymCorrect, synonymTotal],
     ["Cloze challenge", clozeCorrect, clozeTotal],
   ] as const;
 

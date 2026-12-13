@@ -16,6 +16,7 @@ import {
   BookOpen,
   Layers,
 } from "lucide-react";
+import { arrayMove } from "@dnd-kit/sortable";
 
 import CreateWordListForm from "@/components/admin/word-lists/CreateWordLists";
 
@@ -132,27 +133,23 @@ export default function WordListsPage() {
     updateMutation.reset();
   }
 
-  function handleMoveWord(index: number, direction: -1 | 1) {
-    setSelectedWords((current) => {
-      const targetIndex = index + direction;
+ function handleMoveWord(fromIndex: number, toIndex: number) {
+  setSelectedWords((current) => {
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= current.length ||
+      toIndex >= current.length ||
+      fromIndex === toIndex
+    ) {
+      return current;
+    }
 
-      if (targetIndex < 0 || targetIndex >= current.length) {
-        return current;
-      }
+    return arrayMove(current, fromIndex, toIndex);
+  });
 
-      const updated = [...current];
-
-      [updated[index], updated[targetIndex]] = [
-        updated[targetIndex],
-        updated[index],
-      ];
-
-      return updated;
-    });
-
-    updateMutation.reset();
-  }
-
+  updateMutation.reset();
+}
   function handleUpdate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -392,11 +389,12 @@ export default function WordListsPage() {
                     />
 
                     <div className="space-y-4 xl:sticky xl:top-0">
-                      <SelectedListWords
-                        words={selectedWords}
-                        onRemove={handleRemoveWord}
-                        onMove={handleMoveWord}
-                      />
+                  <SelectedListWords
+                    words={selectedWords}
+                    onRemove={handleRemoveWord}
+                    onMove={handleMoveWord}
+                  />
+                  
 
                       <div className="rounded-xl border bg-white p-4">
                         <div className="flex items-center justify-between text-sm">

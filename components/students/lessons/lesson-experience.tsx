@@ -20,6 +20,7 @@ import {
 import LearningStage from "./stages/learning-stage";
 import PracticeStage from "./stages/practice-stage";
 import ClozeStage from "./stages/cloze-stage";
+import SynonymAntonymStage from "./stages/synonym-antonym-stage";
 import ResultsStage from "./stages/results-stage";
 
 interface Props {
@@ -29,6 +30,7 @@ interface Props {
 const stages = [
   "Learning",
   "Practice",
+  "Synonyms & antonyms",
   "Cloze",
   "Results",
 ];
@@ -112,17 +114,18 @@ export default function LessonExperience({ lessonId }: Props) {
       Math.max(wordBatches.length - 1, 0)
     );
     const currentBatch = wordBatches[batchIndex] ?? [];
-    const resetLegacyClozeProgress =
-      (stored.stage === 2 || stored.stage === 3) && stored.clozeOrderVersion !== 3;
+    const isCurrentStageFlow = stored.stageFlowVersion === 2;
+    const storedStage = Number.isInteger(stored.stage) ? stored.stage : 0;
+    const migratedStage = isCurrentStageFlow ? storedStage : storedStage >= 2 ? storedStage + 1 : storedStage;
+    const resetLegacyClozeProgress = !isCurrentStageFlow
+      && (storedStage === 2 || storedStage === 3)
+      && stored.clozeOrderVersion !== 3;
 
     return {
       ...defaults,
       ...stored,
-      stage: resetLegacyClozeProgress && stored.stage === 3
-        ? 2
-        : Number.isInteger(stored.stage)
-          ? Math.min(Math.max(stored.stage, 0), 3)
-          : 0,
+      stage: Math.min(Math.max(resetLegacyClozeProgress ? 3 : migratedStage, 0), 4),
+      stageFlowVersion: 2,
       batchIndex,
       learningIndex: Number.isInteger(stored.learningIndex) ? Math.min(Math.max(stored.learningIndex, 0), Math.max(currentBatch.length - 1, 0)) : 0,
       practiceIndex: Number.isInteger(stored.practiceIndex) ? Math.max(stored.practiceIndex, 0) : 0,
@@ -135,6 +138,10 @@ export default function LessonExperience({ lessonId }: Props) {
       practiceRetryIds: Array.isArray(stored.practiceRetryIds) ? stored.practiceRetryIds.filter((id) => currentBatch.some((word) => word.id === id)) : [],
       practiceFirstPassMisses: Array.isArray(stored.practiceFirstPassMisses) ? stored.practiceFirstPassMisses.filter((id) => currentBatch.some((word) => word.id === id)) : [],
       practiceRetryMisses: Array.isArray(stored.practiceRetryMisses) ? stored.practiceRetryMisses.filter((id) => words.some((word) => word.id === id)) : [],
+      synonymIndex: isCurrentStageFlow && Number.isInteger(stored.synonymIndex) ? Math.max(0, stored.synonymIndex) : 0,
+      synonymAnswers: isCurrentStageFlow && Array.isArray(stored.synonymAnswers) ? stored.synonymAnswers : [],
+      synonymAnswer: isCurrentStageFlow && typeof stored.synonymAnswer === "string" ? stored.synonymAnswer : "",
+      synonymFeedback: isCurrentStageFlow && (stored.synonymFeedback === null || typeof stored.synonymFeedback === "boolean") ? stored.synonymFeedback : null,
       clozeAnswers: resetLegacyClozeProgress
         ? []
         : Array.isArray(stored.clozeAnswers)
@@ -153,6 +160,8 @@ export default function LessonExperience({ lessonId }: Props) {
   const reviewIds = resumeState.practiceRetryMisses;
   const clozeCorrect = resumeState.clozeAnswers.filter((answer) => answer.isCorrect).length;
   const clozeTotal = resumeState.clozeAnswers.length;
+  const synonymCorrect = resumeState.synonymAnswers.filter((answer) => answer.isCorrect).length;
+  const synonymTotal = resumeState.synonymAnswers.length;
   const extraCareWordIds = useMemo(() => {
     const wordIdByClozeId = new Map(
       words.flatMap((word) => word.clozes.map((cloze) => [cloze.id, word.id] as const)),
@@ -404,6 +413,22 @@ export default function LessonExperience({ lessonId }: Props) {
       )}
 
       {stage === 2 && (
+        <SynonymAntonymStage
+          words={words}
+          seed={lessonId}
+          initialState={resumeState}
+          onProgress={updateResumeState}
+          onComplete={(synonymAnswers) => updateResumeState({
+            stage: 3,
+            synonymIndex: synonymAnswers.length,
+            synonymAnswers,
+            synonymAnswer: "",
+            synonymFeedback: null,
+          })}
+        />
+      )}
+
+      {stage === 3 && (
         <ClozeStage
           shuffleKey={lessonId}
           words={words}
@@ -411,11 +436,11 @@ export default function LessonExperience({ lessonId }: Props) {
           initialState={resumeState}
           onProgress={updateResumeState}
           onRestart={restartLessonFromStageOne}
-          onComplete={() => updateResumeState({ stage: 3 })}
+          onComplete={() => updateResumeState({ stage: 4 })}
         />
       )}
 
-      {stage === 3 && (
+      {stage === 4 && (
         <>
           <ResultsStage
             reviewWords={words.filter((word) => reviewIds.includes(word.id)).map((word) => word.word)}
@@ -424,6 +449,8 @@ export default function LessonExperience({ lessonId }: Props) {
             practiceTotal={words.length}
             clozeCorrect={clozeCorrect}
             clozeTotal={clozeTotal}
+            synonymCorrect={synonymCorrect}
+            synonymTotal={synonymTotal}
             saving={saving}
             onFinish={finishLesson}
           />

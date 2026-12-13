@@ -7,7 +7,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import EditWordMeaningModal from "./EditWordMeaningModal";
+import EditWordMeaningModal from "./EditWordModal";
+import EditWordModal from "./EditWordModal";
 
 type Word = {
   id: string;
@@ -161,22 +162,7 @@ export default function WordsTable() {
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([]);
   const [bulkDifficulty, setBulkDifficulty] = useState("");
 
-  const [editing, setEditing] = useState<{
-    word: Word;
-    sense: Word["senses"][number];
-  } | null>(null);
-
-  const meaningMutation = useMutation({
-    mutationFn: updateWordMeaning,
-
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["admin-words"],
-      });
-
-      setEditing(null);
-    },
-  });
+  const [editingWordId, setEditingWordId] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<Filters>({
@@ -184,7 +170,7 @@ export default function WordsTable() {
     verification: "all",
     active: "all",
     pageSize: 10,
-    difficulty:"all"
+    difficulty: "all",
   });
 
   const [searchInput, setSearchInput] = useState("");
@@ -209,6 +195,35 @@ export default function WordsTable() {
     queryFn: () => fetchWords(page, filters),
     placeholderData: keepPreviousData,
   });
+
+  async function handleDeleteWord(wordId: string, word: string) {
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete "${word}"?\n\nThis action cannot be undone.`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(`/api/admin/words/${wordId}`, {
+        method: "DELETE",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        alert(data.message || "Failed to delete word.");
+        return;
+      }
+
+      alert(data.message);
+
+      queryClient.invalidateQueries({
+        queryKey: ["admin-words"],
+      });
+    } catch {
+      alert("Something went wrong while deleting the word.");
+    }
+  }
 
   const verificationMutation = useMutation({
     mutationFn: ({
@@ -292,17 +307,17 @@ export default function WordsTable() {
     },
   });
 
- const updateFilter = (
-  key: "verification" | "active" | "difficulty" | "pageSize",
-  value: string
-) => {
-  setFilters((current) => ({
-    ...current,
-    [key]: key === "pageSize" ? Number(value) : value,
-  }));
+  const updateFilter = (
+    key: "verification" | "active" | "difficulty" | "pageSize",
+    value: string,
+  ) => {
+    setFilters((current) => ({
+      ...current,
+      [key]: key === "pageSize" ? Number(value) : value,
+    }));
 
-  setPage(1);
-};
+    setPage(1);
+  };
 
   async function handleCopyWord(word: Word) {
     const text = `${word.word} english and bangla meaning`;
@@ -380,15 +395,15 @@ export default function WordsTable() {
           <option value="inactive">Inactive</option>
         </select>
         <select
-  value={filters.difficulty}
-  onChange={(e) => updateFilter("difficulty", e.target.value)}
-  className="rounded-lg border bg-white px-3 py-2.5 text-sm outline-none"
->
-  <option value="all">All difficulties</option>
-  <option value="0">Level 0</option>
-  <option value="1">Level 1</option>
-  <option value="2">Level 2</option>
-</select>
+          value={filters.difficulty}
+          onChange={(e) => updateFilter("difficulty", e.target.value)}
+          className="rounded-lg border bg-white px-3 py-2.5 text-sm outline-none"
+        >
+          <option value="all">All difficulties</option>
+          <option value="0">Level 0</option>
+          <option value="1">Level 1</option>
+          <option value="2">Level 2</option>
+        </select>
 
         <select
           value={filters.pageSize}
@@ -556,7 +571,7 @@ export default function WordsTable() {
                   <th className="px-5 py-3 font-medium">Word</th>
                   <th className="px-5 py-3 font-medium">Meaning</th>
                   <th className="px-5 py-3 font-medium">Difficulty</th>
-                  <th className="px-5 py-3 font-medium">Status</th>
+                  <th className="px-5 py-3 font-medium">Options</th>
                   <th className="px-5 py-3 text-right font-medium">
                     Verification
                   </th>
@@ -568,22 +583,22 @@ export default function WordsTable() {
                   const sense = word.senses[0];
 
                   return (
-                  <tr
-  key={word.id}
-  className={`transition hover:bg-gray-50 ${
-    selectedWordIds.includes(word.id) ? "bg-blue-50/50" : ""
-  }`}
->
-  <td className="px-4 py-4">
-    <input
-      type="checkbox"
-      checked={selectedWordIds.includes(word.id)}
-      onChange={() => toggleWordSelection(word.id)}
-      className="h-4 w-4 cursor-pointer rounded accent-gray-900"
-    />
-  </td>
+                    <tr
+                      key={word.id}
+                      className={`transition hover:bg-gray-50 ${
+                        selectedWordIds.includes(word.id) ? "bg-blue-50/50" : ""
+                      }`}
+                    >
+                      <td className="px-4 py-4">
+                        <input
+                          type="checkbox"
+                          checked={selectedWordIds.includes(word.id)}
+                          onChange={() => toggleWordSelection(word.id)}
+                          className="h-4 w-4 cursor-pointer rounded accent-gray-900"
+                        />
+                      </td>
 
-  <td className="px-5 py-4">
+                      <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
                           <p className="font-semibold text-gray-900">
                             {word.word}
@@ -615,13 +630,10 @@ export default function WordsTable() {
                         {sense && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditing({ word, sense });
-                              meaningMutation.reset();
-                            }}
-                            className="mt-2 text-xs font-medium text-blue-600 hover:text-blue-800"
+                            onClick={() => setEditingWordId(word.id)}
+                            className="mt-2 text-xs font-medium text-violet-600 hover:text-violet-800"
                           >
-                            Edit meaning
+                            Edit complete word
                           </button>
                         )}
                       </td>
@@ -680,15 +692,13 @@ export default function WordsTable() {
                         </div>
                       </td>
                       <td className="px-5 py-4">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                            word.isActive
-                              ? "bg-green-50 text-green-700"
-                              : "bg-gray-100 text-gray-600"
-                          }`}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteWord(word.id, word.word)}
+                          className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
                         >
-                          {word.isActive ? "Active" : "Inactive"}
-                        </span>
+                          Delete
+                        </button>
                       </td>
 
                       <td className="px-5 py-4 text-right">
@@ -752,24 +762,13 @@ export default function WordsTable() {
           </div>
         )}
       </div>
-      {editing && (
-        <EditWordMeaningModal
-          key={editing.sense.id}
-          word={editing.word.word}
-          meaningEn={editing.sense.meaningEn}
-          meaningBn={editing.sense.meaningBn}
-          isSaving={meaningMutation.isPending}
-          error={meaningMutation.error?.message}
-          onClose={() => {
-            setEditing(null);
-            meaningMutation.reset();
-          }}
-          onSave={(meaningEn, meaningBn) => {
-            meaningMutation.mutate({
-              wordId: editing.word.id,
-              senseId: editing.sense.id,
-              meaningEn,
-              meaningBn,
+      {editingWordId && (
+        <EditWordModal
+          wordId={editingWordId}
+          onClose={() => setEditingWordId(null)}
+          onSaved={() => {
+            queryClient.invalidateQueries({
+              queryKey: ["admin-words"],
             });
           }}
         />

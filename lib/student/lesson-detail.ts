@@ -66,6 +66,14 @@ export interface LessonClozeAnswerResult {
   isCorrect: boolean;
 }
 
+export interface RelatedWordAnswerResult {
+  wordId: string;
+  type: "synonym" | "antonym";
+  answer: string;
+  correctAnswer: string;
+  isCorrect: boolean;
+}
+
 export interface LessonResumeState {
   stage: number;
   batchIndex: number;
@@ -77,6 +85,11 @@ export interface LessonResumeState {
   practiceRetryMisses: string[];
   practiceAnswer: string;
   practiceFeedback: boolean | null;
+  synonymIndex: number;
+  synonymAnswers: RelatedWordAnswerResult[];
+  synonymAnswer: string;
+  synonymFeedback: boolean | null;
+  stageFlowVersion: number;
   clozeIndex: number;
   clozeOrderVersion: number;
   clozeAnswers: LessonClozeAnswerResult[];
@@ -96,6 +109,11 @@ export function createLessonResumeState(): LessonResumeState {
     practiceRetryMisses: [],
     practiceAnswer: "",
     practiceFeedback: null,
+    synonymIndex: 0,
+    synonymAnswers: [],
+    synonymAnswer: "",
+    synonymFeedback: null,
+    stageFlowVersion: 2,
     clozeIndex: 0,
     clozeOrderVersion: 3,
     clozeAnswers: [],

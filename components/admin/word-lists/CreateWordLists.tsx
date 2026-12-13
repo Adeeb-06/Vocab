@@ -3,6 +3,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { arrayMove } from "@dnd-kit/sortable";
 
 import {
   createWordList,
@@ -64,33 +65,32 @@ export default function CreateWordListForm() {
 
     mutation.reset();
   }
+function handleMoveWord(fromIndex: number, toIndex: number) {
+  console.log("[handleMoveWord called]", { fromIndex, toIndex });
 
-  function handleMoveWord(
-    index: number,
-    direction: -1 | 1
-  ) {
-    setSelectedWords((current) => {
-      const targetIndex = index + direction;
+  setSelectedWords((current) => {
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= current.length ||
+      toIndex >= current.length ||
+      fromIndex === toIndex
+    ) {
+      return current;
+    }
 
-      if (
-        targetIndex < 0 ||
-        targetIndex >= current.length
-      ) {
-        return current;
-      }
-
-      const updated = [...current];
-
-      [updated[index], updated[targetIndex]] = [
-        updated[targetIndex],
-        updated[index],
-      ];
-
-      return updated;
+    const next = arrayMove(current, fromIndex, toIndex);
+    console.log("[next order first/last/moved]", {
+      movedWordId: current[fromIndex]?.wordId,
+      newIndexOfMoved: next.findIndex(
+        (w) => w.wordId === current[fromIndex]?.wordId
+      ),
     });
+    return next;
+  });
 
-    mutation.reset();
-  }
+  mutation.reset();
+}
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,11 +126,11 @@ export default function CreateWordListForm() {
         />
 
         <div className="space-y-4 xl:sticky xl:top-6">
-          <SelectedListWords
-            words={selectedWords}
-            onRemove={handleRemoveWord}
-            onMove={handleMoveWord}
-          />
+<SelectedListWords
+  words={selectedWords}
+  onRemove={handleRemoveWord}
+  onMove={handleMoveWord}
+/>
 
           <div className="rounded-xl border bg-white p-4">
             <div className="flex items-center justify-between text-sm">
