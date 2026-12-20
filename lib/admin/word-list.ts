@@ -36,16 +36,19 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return data as T;
 }
 
+
 export async function fetchVerifiedWords(params: {
   page?: number;
   search?: string;
-  difficulty:string;
+  difficulty: string;
+  letter?: string;
 }): Promise<WordListOptionsResponse> {
   const searchParams = new URLSearchParams({
     page: String(params.page ?? 1),
     pageSize: "20",
     search: params.search ?? "",
-    difficulty: params.difficulty ?? "",
+    difficulty: params.difficulty ?? "all",
+    letter: params.letter ?? "all",
   });
 
   const response = await fetch(

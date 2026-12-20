@@ -1,115 +1,279 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { ClozePattern, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
 
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 100;
+
+const VALID_PATTERNS = Object.values(ClozePattern);
+
+function parseBoolean(value: string | null): boolean | undefined {
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return undefined;
+}
+
 export async function GET(request: NextRequest) {
   try {
-    // // 1. Admin authentication
+    // ----------------------------------
+    // Authentication
+    // ----------------------------------
+
     const auth = await requireRole(request, "admin");
 
     if (!auth.ok) {
       return auth.response;
     }
 
-    // 2. Pagination
+    // ----------------------------------
+    // Query parameters
+    // ----------------------------------
+
     const { searchParams } = new URL(request.url);
 
-    const page = Math.max(
-      1,
-      Number(searchParams.get("page")) || 1
-    );
+    const pageParam = Number(searchParams.get("page"));
+    const limitParam = Number(searchParams.get("limit"));
 
-    const limit = Math.min(
-      100,
-      Math.max(1, Number(searchParams.get("limit")) || 50)
-    );
+    const page =
+      Number.isInteger(pageParam) && pageParam > 0
+        ? pageParam
+        : DEFAULT_PAGE;
+
+    const limit =
+      Number.isInteger(limitParam) && limitParam > 0
+        ? Math.min(limitParam, MAX_LIMIT)
+        : DEFAULT_LIMIT;
 
     const skip = (page - 1) * limit;
 
-    // 3. Optional filters
-    const activeParam = searchParams.get("isActive");
-    const verifiedParam = searchParams.get("isVerified");
-    const wordVerifiedParam =
-      searchParams.get("wordVerified") ?? searchParams.get("wordIsVerified");
-    const search = searchParams.get("search")?.trim().slice(0, 120) ?? "";
+    const isActive = parseBoolean(searchParams.get("isActive"));
+    const isVerified = parseBoolean(searchParams.get("isVerified"));
+
+    const wordIsVerified = parseBoolean(
+      searchParams.get("wordVerified") ??
+        searchParams.get("wordIsVerified")
+    );
+
+    // New filter:
+    // Only return clozes whose word belongs to a lesson.
+    const inLesson = parseBoolean(searchParams.get("inLesson"));
+
+    const search = searchParams.get("search")?.trim() ?? "";
+
     const patternParam = searchParams.get("pattern");
 
-    const isActive =
-      activeParam === "true"
-        ? true
-        : activeParam === "false"
-          ? false
-          : undefined;
+    // ----------------------------------
+    // Validate pattern
+    // ----------------------------------
 
-    const isVerified =
-      verifiedParam === "true"
-        ? true
-        : verifiedParam === "false"
-          ? false
-          : undefined;
+    if (
+      patternParam &&
+      !VALID_PATTERNS.includes(patternParam as ClozePattern)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid cloze pattern.",
+        },
+        { status: 400 }
+      );
+    }
 
-    const wordIsVerified =
-      wordVerifiedParam === "true"
-        ? true
-        : wordVerifiedParam === "false"
-          ? false
-          : undefined;
-
-    const pattern = Object.values(ClozePattern).includes(
-      patternParam as ClozePattern,
-    )
+    const pattern = patternParam
       ? (patternParam as ClozePattern)
       : undefined;
-    const containsSearch = {
-      contains: search,
-      mode: "insensitive" as const,
-    };
 
-    const where: Prisma.WordClozeWhereInput = {
-      ...(isActive !== undefined && { isActive }),
-      ...(isVerified !== undefined && { isVerified }),
-      ...(pattern !== undefined && { pattern }),
+    // ----------------------------------
+    // Build Prisma filters
+    // ----------------------------------
+
+    const wordFilter: Prisma.WordWhereInput = {
       ...(wordIsVerified !== undefined && {
-        word: {
-          is: {
-            isVerified: wordIsVerified,
+        isVerified: wordIsVerified,
+      }),
+
+      ...(inLesson === true && {
+        listItems: {
+          some: {
+            lessonId: {
+              not: null,
+            },
           },
         },
       }),
+
+      ...(inLesson === false && {
+        listItems: {
+          none: {
+            lessonId: {
+              not: null,
+            },
+          },
+        },
+      }),
+    };
+
+    const where: Prisma.WordClozeWhereInput = {
+      ...(isActive !== undefined && {
+        isActive,
+      }),
+
+      ...(isVerified !== undefined && {
+        isVerified,
+      }),
+
+      ...(pattern && {
+        pattern,
+      }),
+
+      // Parent word filters
+      ...((wordIsVerified !== undefined || inLesson !== undefined) && {
+        word: {
+          is: wordFilter,
+        },
+      }),
+
+      // Search across cloze, word, sense and example fields
       ...(search && {
         OR: [
-          { prompt: containsSearch },
-          { answerText: containsSearch },
-          { acceptedAnswers: { has: search } },
-          { explanation: containsSearch },
-          { word: { is: { word: containsSearch } } },
-          { sense: { is: { meaningEn: containsSearch } } },
-          { sense: { is: { meaningBn: containsSearch } } },
-          { sense: { is: { synonyms: { has: search } } } },
-          { sense: { is: { collocations: { has: search } } } },
-          { example: { is: { sentence: containsSearch } } },
+          {
+            prompt: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+          {
+            answerText: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+          {
+            acceptedAnswers: {
+              has: search.toLowerCase(),
+            },
+          },
+          {
+            explanation: {
+              contains: search,
+              mode: "insensitive",
+            },
+          },
+          {
+            word: {
+              is: {
+                word: {
+                  contains: search,
+                  mode: "insensitive",
+                },
+              },
+            },
+          },
+          {
+            sense: {
+              is: {
+                meaningEn: {
+                  contains: search,
+                  mode: "insensitive",
+                },
+              },
+            },
+          },
+          {
+            sense: {
+              is: {
+                meaningBn: {
+                  contains: search,
+                  mode: "insensitive",
+                },
+              },
+            },
+          },
+          {
+            sense: {
+              is: {
+                synonyms: {
+                  has: search.toLowerCase(),
+                },
+              },
+            },
+          },
+          {
+            sense: {
+              is: {
+                collocations: {
+                  has: search.toLowerCase(),
+                },
+              },
+            },
+          },
+          {
+            example: {
+              is: {
+                sentence: {
+                  contains: search,
+                  mode: "insensitive",
+                },
+              },
+            },
+          },
         ],
       }),
     };
 
-    // 4. Fetch clozes and total count
+    // ----------------------------------
+    // Fetch clozes and total count
+    // ----------------------------------
+
     const [clozes, total] = await Promise.all([
       prisma.wordCloze.findMany({
         where,
+
         skip,
         take: limit,
+
         orderBy: {
           createdAt: "desc",
         },
+
         include: {
           word: {
             select: {
               id: true,
               word: true,
               difficulty: true,
+              isActive: true,
               isVerified: true,
+
+              // Wordlist and lesson information
+              listItems: {
+                select: {
+                  id: true,
+                  wordListId: true,
+                  lessonId: true,
+                  order: true,
+                  lessonOrder: true,
+
+                  wordList: {
+                    select: {
+                      id: true,
+                      title: true,
+                      slug: true,
+                    },
+                  },
+
+                  lesson: {
+                    select: {
+                      id: true,
+                      title: true,
+                      lessonNumber: true,
+                      status: true,
+                    },
+                  },
+                },
+              },
             },
           },
 
@@ -134,32 +298,38 @@ export async function GET(request: NextRequest) {
         },
       }),
 
-      prisma.wordCloze.count({ where }),
+      prisma.wordCloze.count({
+        where,
+      }),
     ]);
 
-    // 5. Response
-    return NextResponse.json(
-      {
-        success: true,
-        data: clozes,
-        pagination: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
-          hasNextPage: page * limit < total,
-          hasPreviousPage: page > 1,
-        },
+    // ----------------------------------
+    // Response
+    // ----------------------------------
+
+    const totalPages = Math.ceil(total / limit);
+
+    return NextResponse.json({
+      success: true,
+
+      data: clozes,
+
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
       },
-      { status: 200 }
-    );
+    });
   } catch (error) {
     console.error("GET ADMIN CLOZES ERROR:", error);
 
     return NextResponse.json(
       {
         success: false,
-        message: "Failed to fetch clozes",
+        message: "Failed to fetch clozes.",
       },
       { status: 500 }
     );

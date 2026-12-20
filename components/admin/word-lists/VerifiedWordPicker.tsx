@@ -14,6 +14,8 @@ type Props = {
   onToggle: (word: VerifiedWord) => void;
 };
 
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
 export default function VerifiedWordPicker({
   selectedWords,
   onToggle,
@@ -22,7 +24,9 @@ export default function VerifiedWordPicker({
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [difficulty, setDifficulty] = useState("all");
+  const [letter, setLetter] = useState("all");
 
+  // Debounced search
   useEffect(() => {
     const timeout = setTimeout(() => {
       setSearch(searchInput.trim());
@@ -32,18 +36,32 @@ export default function VerifiedWordPicker({
     return () => clearTimeout(timeout);
   }, [searchInput]);
 
-const {
-  data,
-  isPending,
-  isFetching,
-  isError,
-  error,
-  refetch,
-} = useQuery({
-  queryKey: ["admin-verified-words", page, search, difficulty],
-  queryFn: () => fetchVerifiedWords({ page, search, difficulty }),
-  placeholderData: keepPreviousData,
-});
+  // Fetch words
+  const {
+    data,
+    isPending,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: [
+      "admin-verified-words",
+      page,
+      search,
+      difficulty,
+      letter,
+    ],
+    queryFn: () =>
+      fetchVerifiedWords({
+        page,
+        search,
+        difficulty,
+        letter,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
   const words = data?.words ?? [];
   const pagination = data?.pagination;
 
@@ -51,18 +69,26 @@ const {
     selectedWords.map((word) => word.wordId)
   );
 
+  const handleLetterChange = (value: string) => {
+    setLetter(value);
+    setPage(1);
+  };
+
   return (
     <section className="overflow-hidden rounded-xl border bg-white">
+      {/* Filters */}
       <div className="space-y-4 border-b p-5">
         <div>
           <h2 className="font-semibold text-gray-900">
             Verified vocabulary
           </h2>
+
           <p className="mt-1 text-sm text-gray-500">
             Only active and verified words from your word bank are shown.
           </p>
         </div>
 
+        {/* Search */}
         <input
           type="search"
           value={searchInput}
@@ -70,26 +96,91 @@ const {
           placeholder="Search vocabulary..."
           className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-gray-500"
         />
-        <select
-  value={difficulty}
-  onChange={(e) => {
-    setDifficulty(e.target.value);
-    setPage(1);
-  }}
-  className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-gray-500"
->
-  <option value="all">All difficulty levels</option>
-  <option value="0">Level 0</option>
-  <option value="1">Level 1</option>
-  <option value="2">Level 2</option>
-</select>
 
+        {/* Alphabet filter */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Filter by first letter
+            </p>
+
+            {letter !== "all" && (
+              <button
+                type="button"
+                onClick={() => handleLetterChange("all")}
+                className="text-xs font-medium text-gray-500 underline hover:text-gray-900"
+              >
+                Clear filter
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-9 md:grid-cols-10">
+            <button
+              type="button"
+              onClick={() => handleLetterChange("all")}
+              aria-pressed={letter === "all"}
+              className={`rounded-md border py-2 text-xs font-semibold transition ${
+                letter === "all"
+                  ? "border-gray-900 bg-gray-900 text-white"
+                  : "border-gray-200 text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              All
+            </button>
+
+            {ALPHABET.map((char) => {
+              const value = char.toLowerCase();
+              const active = letter === value;
+
+              return (
+                <button
+                  key={char}
+                  type="button"
+                  onClick={() => handleLetterChange(value)}
+                  aria-pressed={active}
+                  className={`rounded-md border py-2 text-xs font-semibold transition ${
+                    active
+                      ? "border-gray-900 bg-gray-900 text-white"
+                      : "border-gray-200 text-gray-600 hover:bg-gray-100"
+                  }`}
+                >
+                  {char}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Difficulty */}
+        <select
+          value={difficulty}
+          onChange={(e) => {
+            setDifficulty(e.target.value);
+            setPage(1);
+          }}
+          className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-gray-500"
+        >
+          <option value="all">All difficulty levels</option>
+          <option value="0">Level 0</option>
+          <option value="1">Level 1</option>
+          <option value="2">Level 2</option>
+        </select>
+
+        {/* Results count */}
         <div className="flex items-center justify-between text-xs text-gray-500">
-          <span>{pagination?.total ?? 0} verified words</span>
-          {isFetching && !isPending && <span>Updating...</span>}
+          <span>
+            {pagination?.total ?? 0} verified words
+            {letter !== "all" && ` starting with ${letter.toUpperCase()}`}
+          </span>
+
+          {isFetching && !isPending && (
+            <span>Updating...</span>
+          )}
         </div>
       </div>
 
+      {/* Word list */}
       {isPending ? (
         <div className="p-10 text-center text-sm text-gray-500">
           Loading verified words...
@@ -99,6 +190,7 @@ const {
           <p className="text-sm text-red-600">
             {error.message || "Could not load words."}
           </p>
+
           <button
             type="button"
             onClick={() => refetch()}
@@ -120,7 +212,9 @@ const {
             return (
               <label
                 key={word.wordId}
-                className="flex cursor-pointer items-center gap-3 px-5 py-4 transition hover:bg-gray-50"
+                className={`flex cursor-pointer items-center gap-3 px-5 py-4 transition hover:bg-gray-50 ${
+                  selected ? "bg-gray-50" : ""
+                }`}
               >
                 <input
                   type="checkbox"
@@ -151,17 +245,18 @@ const {
                   </p>
                 </div>
 
-              {word.difficulty !== null && (
-  <span className="shrink-0 text-xs text-gray-400">
-    Level {word.difficulty}
-  </span>
-)}
+                {word.difficulty !== null && (
+                  <span className="shrink-0 text-xs text-gray-400">
+                    Level {word.difficulty}
+                  </span>
+                )}
               </label>
             );
           })}
         </div>
       )}
 
+      {/* Pagination */}
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between border-t px-5 py-4">
           <p className="text-xs text-gray-500">

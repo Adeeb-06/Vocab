@@ -91,6 +91,7 @@ export interface LessonResumeState {
   synonymFeedback: boolean | null;
   stageFlowVersion: number;
   clozeIndex: number;
+  clozeWordListUses: number;
   clozeOrderVersion: number;
   clozeAnswers: LessonClozeAnswerResult[];
   clozeAnswer: string;
@@ -115,6 +116,7 @@ export function createLessonResumeState(): LessonResumeState {
     synonymFeedback: null,
     stageFlowVersion: 2,
     clozeIndex: 0,
+    clozeWordListUses: 0,
     clozeOrderVersion: 3,
     clozeAnswers: [],
     clozeAnswer: "",

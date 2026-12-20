@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FiArrowRight, FiCheckCircle, FiRefreshCw } from "react-icons/fi";
+import { FiArrowRight, FiCheckCircle, FiEye, FiEyeOff, FiRefreshCw } from "react-icons/fi";
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
 import type { LessonClozeAssessmentResult, LessonClozeSubmission } from "@/lib/student/lesson-detail";
 
@@ -16,7 +16,7 @@ interface Props {
   instructions?: string;
   summaryTitle?: string;
   continueLabel?: string;
-  initialState: Pick<LessonResumeState, "clozeIndex" | "clozeAnswers" | "clozeAnswer" | "clozeResult">;
+  initialState: Pick<LessonResumeState, "clozeIndex" | "clozeAnswers" | "clozeAnswer" | "clozeResult" | "clozeWordListUses">;
   onProgress: (patch: Partial<LessonResumeState>) => void;
   onComplete: (correct: number, total: number) => void;
 }
@@ -71,6 +71,8 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState("");
   const [restartError, setRestartError] = useState("");
+  const [wordListUses, setWordListUses] = useState(() => Math.min(Math.max(initialState.clozeWordListUses, 0), 3));
+  const [showWordList, setShowWordList] = useState(false);
 
   async function restartFromStageOne() {
     if (!onRestart || restarting || submitting) return;
@@ -100,6 +102,7 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
       isCorrect: false,
     };
     setResult(answerResult);
+    setShowWordList(false);
     onProgress({ clozeAnswer: submittedAnswer, clozeResult: answerResult });
   }
 
@@ -212,8 +215,21 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
   const questionOptions = question.options ?? [];
   const hasChoices = ["multiple_choice", "collocation_blank", "sentence_blank"].includes(question.pattern)
     && questionOptions.length >= 2;
+
+  function toggleWordList() {
+    if (showWordList) {
+      setShowWordList(false);
+      return;
+    }
+    if (wordListUses >= 3) return;
+    const nextUses = wordListUses + 1;
+    setWordListUses(nextUses);
+    setShowWordList(true);
+    onProgress({ clozeWordListUses: nextUses });
+  }
+
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium text-violet-600">{stageLabel}</p>
         {showRestartButton && <button
@@ -230,7 +246,9 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
       <h1 className="mt-3 text-2xl font-bold text-zinc-900">{heading}</h1>
       <p className="mt-2 text-sm text-zinc-500">{instructions}</p>
 
-      <div className="mt-7 rounded-3xl border border-zinc-200 bg-white p-7 sm:p-9">
+      <div className={`mt-7 grid items-start gap-5 ${hasChoices ? "" : "lg:grid-cols-[minmax(0,1fr)_17rem]"}`}>
+      <div>
+      <div className="rounded-3xl border border-zinc-200 bg-white p-7 sm:p-9">
         <div className="flex items-center justify-between text-xs text-zinc-400"><span>Question {index + 1} of {questions.length}</span><span>{question.pattern.replaceAll("_", " ")}</span></div>
         <p className="mt-7 text-lg font-medium leading-8 text-zinc-900">{question.prompt}</p>
         {question.pattern === "meaning_blank" && question.hint && (
@@ -278,6 +296,24 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
       </div>
 
       {result ? <button onClick={nextQuestion} disabled={submitting || restarting} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:cursor-wait disabled:opacity-60">{submitting ? "Checking all answers..." : index === questions.length - 1 ? "Submit all answers" : "Next question"} <FiArrowRight /></button> : <button onClick={saveAnswer} disabled={!answer.trim() || submitting || restarting} className="mt-5 w-full rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Save answer</button>}
+      </div>
+
+      {!hasChoices && <aside className="rounded-2xl border border-violet-100 bg-violet-50/70 p-5" aria-label="Lesson word list">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-zinc-900">Lesson words</h2>
+            <p className="mt-1 text-xs text-zinc-500">Words only · {3 - wordListUses} reveals left</p>
+          </div>
+          <button type="button" onClick={toggleWordList} disabled={!showWordList && wordListUses >= 3} aria-expanded={showWordList} aria-controls="cloze-lesson-word-list" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-violet-800 shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
+            {showWordList ? <><FiEyeOff aria-hidden="true" /> Hide</> : <><FiEye aria-hidden="true" /> Show</>}
+          </button>
+        </div>
+        <ol id="cloze-lesson-word-list" hidden={!showWordList} className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-sm text-zinc-800 sm:grid-cols-3 lg:grid-cols-1">
+          {words.map((word, wordIndex) => <li key={word.id} className="min-w-0 truncate"><span className="mr-1.5 text-xs text-zinc-400">{wordIndex + 1}.</span>{word.word}</li>)}
+        </ol>
+        {!showWordList && <p className="mt-4 text-sm text-zinc-600">Reveal the word list if you need a reminder.</p>}
+      </aside>}
+      </div>
     </div>
   );
 }

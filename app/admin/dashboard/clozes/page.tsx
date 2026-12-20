@@ -33,6 +33,13 @@ type Cloze = {
     difficulty: number | null;
     isActive: boolean;
     isVerified: boolean;
+    listItems: {
+      id: string;
+      wordListId: string;
+      lessonId: string | null;
+      order: number;
+      lessonOrder: number | null;
+    }[];
   };
 
   sense: {
@@ -84,6 +91,7 @@ async function getClozes({
   page,
   status,
   wordStatus,
+  lessonStatus,
   pattern,
   search,
   token,
@@ -91,6 +99,7 @@ async function getClozes({
   page: number;
   status: string;
   wordStatus: string;
+  lessonStatus: string;
   pattern: string;
   search: string;
   token: string;
@@ -123,6 +132,15 @@ async function getClozes({
 
   if (wordStatus === "unverified") {
     params.set("wordVerified", "false");
+  }
+
+  // Filter by whether the word is assigned to a lesson.
+  if (lessonStatus === "inLesson") {
+    params.set("inLesson", "true");
+  }
+
+  if (lessonStatus === "notInLesson") {
+    params.set("inLesson", "false");
   }
 
   const response = await fetch(
@@ -193,6 +211,7 @@ export default function ClozeReviewPage() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("pending");
   const [wordStatus, setWordStatus] = useState("all");
+  const [lessonStatus, setLessonStatus] = useState("all");
   const [pattern, setPattern] = useState("all");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -231,6 +250,7 @@ export default function ClozeReviewPage() {
       page,
       status,
       wordStatus,
+      lessonStatus,
       pattern,
       debouncedSearch,
       auth.currentUser?.uid,
@@ -249,6 +269,7 @@ export default function ClozeReviewPage() {
         page,
         status,
         wordStatus,
+        lessonStatus,
         pattern,
         search: debouncedSearch,
         token,
@@ -467,7 +488,7 @@ const toggleSelect = (id: string) => {
 
         {/* Filters */}
         <div className="rounded-xl border border-gray-200 bg-white p-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_160px_160px_180px]">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_160px_160px_180px_180px]">
 
             <input
               type="search"
@@ -504,6 +525,20 @@ const toggleSelect = (id: string) => {
             </select>
 
             <select
+              value={lessonStatus}
+              onChange={(event) => {
+                setLessonStatus(event.target.value);
+                setPage(1);
+                setSelectedIds([]);
+              }}
+              className="h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-400"
+            >
+              <option value="all">All lesson assignments</option>
+              <option value="inLesson">Assigned to a lesson</option>
+              <option value="notInLesson">Not assigned to a lesson</option>
+            </select>
+
+            <select
               value={pattern}
               onChange={(event) => {
                 setPattern(event.target.value)
@@ -536,7 +571,10 @@ const toggleSelect = (id: string) => {
                 setPattern("all");
                 setStatus("pending");
                 setWordStatus("all");
+                setLessonStatus("all");
                 setPage(1);
+                setSelectedIds([]);
+
               }}
               className="font-medium text-gray-700 hover:text-black"
             >
@@ -829,6 +867,16 @@ function ClozeCard({
         >
           {cloze.word.isVerified ? "Word verified" : "Word unverified"}
         </span>
+
+        {cloze.word.listItems.some((item) => item.lessonId) ? (
+          <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+            In lesson
+          </span>
+        ) : (
+          <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-500">
+            No lesson
+          </span>
+        )}
       </div>
 
       <p className="mt-0.5 text-sm leading-5 text-gray-700">
@@ -959,6 +1007,48 @@ function ClozeCard({
           label="Collocations"
           values={cloze.sense.collocations}
         />
+
+        <div className="border-t border-gray-100 pt-3">
+          <p className="mb-2 text-xs font-semibold uppercase text-gray-400">
+            WordList / Lesson assignments
+          </p>
+
+          {cloze.word.listItems.length > 0 ? (
+            <div className="space-y-2">
+              {cloze.word.listItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-md border border-gray-100 bg-gray-50 p-2"
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-medium text-gray-700">
+                      {item.lessonId ? "Assigned to lesson" : "WordList only"}
+                    </span>
+                    <span className="text-gray-400">
+                      Word order: {item.order}
+                    </span>
+                    {item.lessonOrder !== null && (
+                      <span className="text-gray-400">
+                        Lesson order: {item.lessonOrder}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <IdField label="WordList ID" value={item.wordListId} />
+                    <IdField
+                      label="Lesson ID"
+                      value={item.lessonId ?? "Not assigned"}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500">
+              This word is not assigned to any WordList.
+            </p>
+          )}
+        </div>
 
         <div className="grid gap-2 border-t border-gray-100 pt-2 sm:grid-cols-2">
           <IdField label="Word ID" value={cloze.word.id} />

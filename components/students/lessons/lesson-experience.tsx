@@ -134,6 +134,9 @@ export default function LessonExperience({ lessonId }: Props) {
         : Number.isInteger(stored.clozeIndex)
           ? Math.min(Math.max(stored.clozeIndex, 0), clozeQuestionCount)
           : 0,
+      clozeWordListUses: Number.isInteger(stored.clozeWordListUses)
+        ? Math.min(Math.max(stored.clozeWordListUses, 0), 3)
+        : 0,
       clozeOrderVersion: 3,
       practiceRetryIds: Array.isArray(stored.practiceRetryIds) ? stored.practiceRetryIds.filter((id) => currentBatch.some((word) => word.id === id)) : [],
       practiceFirstPassMisses: Array.isArray(stored.practiceFirstPassMisses) ? stored.practiceFirstPassMisses.filter((id) => currentBatch.some((word) => word.id === id)) : [],

@@ -9,6 +9,7 @@ export interface ActiveRecallState {
   stage: 0 | 1 | 2;
   learningIndex: number;
   clozeIndex: number;
+  clozeWordListUses: number;
   clozeAnswers: LessonClozeAnswerResult[];
   clozeAnswer: string;
   clozeResult: LessonClozeAnswerResult | null;
@@ -33,6 +34,7 @@ export function createActiveRecallState(): ActiveRecallState {
     stage: 0,
     learningIndex: 0,
     clozeIndex: 0,
+    clozeWordListUses: 0,
     clozeAnswers: [],
     clozeAnswer: "",
     clozeResult: null,
