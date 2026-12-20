@@ -56,8 +56,15 @@ export default function DashboardLayout({
   }, [router]);
 
   async function handleLogout() {
-    await signOut(auth);
-    router.replace("/auth");
+    try {
+      const response = await fetch("/api/auth/session", { method: "DELETE" });
+      if (!response.ok) throw new Error("Could not clear the server session.");
+      await signOut(auth);
+      router.replace("/auth");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
   }
 
   if (loading || !user) {

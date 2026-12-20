@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAccessibleLesson } from "@/lib/student/lesson-access";
@@ -50,6 +50,7 @@ function shuffleOptions(values: string[]) {
 }
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
+  await connection();
   const auth = await requireApiRole(request, "user");
 
   if (!auth.ok) {

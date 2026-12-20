@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { ObjectId } from "mongodb";
 import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -88,6 +88,7 @@ async function updateSession(
 }
 
 export async function GET(request: NextRequest) {
+  await connection();
   const auth = await requireApiRole(request, "user");
   if (!auth.ok) return auth.response;
 

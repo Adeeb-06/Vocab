@@ -1,9 +1,16 @@
+import { Suspense, type ReactNode } from "react";
+import { redirect } from "next/navigation";
+import { getDashboardPath } from "@/lib/server-auth";
 
+async function HomeRedirect(): Promise<ReactNode> {
+  const destination = await getDashboardPath();
+  redirect(destination);
+}
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-zinc-50 via-zinc-100 to-indigo-50/30 dark:from-zinc-950 dark:via-zinc-900 dark:to-indigo-950/20">
-     
-    </div>
+    <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-background px-4 text-sm font-medium text-muted">Opening Memora…</main>}>
+      <HomeRedirect />
+    </Suspense>
   );
 }

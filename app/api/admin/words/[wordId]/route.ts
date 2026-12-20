@@ -1,5 +1,5 @@
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/auth";
 
@@ -39,8 +39,12 @@ function validStringArray(value: unknown): value is string[] {
   );
 }
 
-function validatePayload(body: any): body is UpdateWordInput {
-  if (!body || typeof body !== "object") return false;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validatePayload(body: unknown): body is UpdateWordInput {
+  if (!isRecord(body)) return false;
 
   if (
     typeof body.word !== "string" ||
@@ -49,7 +53,9 @@ function validatePayload(body: any): body is UpdateWordInput {
     !(body.audioUrl === null || typeof body.audioUrl === "string") ||
     !(
       body.difficulty === null ||
-      (Number.isInteger(body.difficulty) && body.difficulty >= 0)
+      (typeof body.difficulty === "number" &&
+        Number.isInteger(body.difficulty) &&
+        body.difficulty >= 0)
     ) ||
     !validStringArray(body.sources) ||
     typeof body.isVerified !== "boolean" ||
@@ -60,7 +66,9 @@ function validatePayload(body: any): body is UpdateWordInput {
     return false;
   }
 
-  return body.senses.every((sense: any) => {
+  return body.senses.every((sense: unknown) => {
+    if (!isRecord(sense)) return false;
+
     if (
       (sense.id !== undefined &&
         (typeof sense.id !== "string" ||
@@ -79,14 +87,15 @@ function validatePayload(body: any): body is UpdateWordInput {
       return false;
     }
 
-    return sense.examples.every(
-      (example: any) =>
+    return sense.examples.every((example: unknown) => {
+      if (!isRecord(example)) return false;
+      return (
         (example.id === undefined ||
-          (typeof example.id === "string" &&
-            objectIdRegex.test(example.id))) &&
+          (typeof example.id === "string" && objectIdRegex.test(example.id))) &&
         typeof example.sentence === "string" &&
         !!example.sentence.trim()
-    );
+      );
+    });
   });
 }
 
@@ -124,6 +133,7 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ wordId: string }> }
 ) {
+  await connection();
   const auth = await requireApiRole(request, "admin");
   if (!auth.ok) return auth.response;
 

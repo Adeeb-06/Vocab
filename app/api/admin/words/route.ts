@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
+  await connection();
   const auth = await requireApiRole(request, "admin");
   if (!auth.ok) return auth.response;
 

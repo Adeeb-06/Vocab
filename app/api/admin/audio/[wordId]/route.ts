@@ -1,5 +1,5 @@
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { Readable } from "node:stream";
 
 import { requireApiRole } from "@/lib/auth";
@@ -15,6 +15,7 @@ export async function GET(
   request: NextRequest,
   { params }: RouteContext,
 ) {
+  await connection();
   const auth = await requireApiRole(request, "user");
 
   if (!auth.ok) {

@@ -173,10 +173,10 @@ export default function LessonsPage() {
       });
       queryClient.invalidateQueries({ queryKey: ["admin-lessons"] });
     },
-    onError: (err: any) => {
+    onError: (err: unknown) => {
       setFeedbackMessage({
         type: "error",
-        text: err?.message || "Failed to update lesson status.",
+        text: err instanceof Error ? err.message : "Failed to update lesson status.",
       });
     },
   });
@@ -192,10 +192,10 @@ export default function LessonsPage() {
       queryClient.invalidateQueries({ queryKey: ["admin-lessons"] });
       queryClient.invalidateQueries({ queryKey: ["admin-lesson-options"] });
     },
-    onError: (err: any) => {
+    onError: (err: unknown) => {
       setFeedbackMessage({
         type: "error",
-        text: err?.message || "Failed to delete lesson.",
+        text: err instanceof Error ? err.message : "Failed to delete lesson.",
       });
     },
   });

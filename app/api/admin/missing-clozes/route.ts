@@ -1,5 +1,5 @@
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/auth";
 
@@ -12,6 +12,7 @@ function escapeString(value: string) {
 }
 
 export async function GET(request: NextRequest) {
+  await connection();
   try {
     const auth = await requireApiRole(request, "admin");
 

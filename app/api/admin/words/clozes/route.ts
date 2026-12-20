@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { ClozePattern, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth";
@@ -16,6 +16,7 @@ function parseBoolean(value: string | null): boolean | undefined {
 }
 
 export async function GET(request: NextRequest) {
+  await connection();
   try {
     // ----------------------------------
     // Authentication

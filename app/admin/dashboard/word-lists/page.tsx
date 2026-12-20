@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   useMutation,
   useQuery,
@@ -37,9 +37,9 @@ export default function WordListsPage() {
 
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [selectedWords, setSelectedWords] = useState<VerifiedWord[]>([]);
+  const [titleOverride, setTitleOverride] = useState<string | null>(null);
+  const [descriptionOverride, setDescriptionOverride] = useState<string | null>(null);
+  const [selectedWordsOverride, setSelectedWordsOverride] = useState<VerifiedWord[] | null>(null);
 
   const listsQuery = useQuery({
     queryKey: ["admin-word-lists", search],
@@ -52,22 +52,20 @@ export default function WordListsPage() {
     enabled: !!editingId,
   });
 
-  useEffect(() => {
-    const list = editQuery.data?.wordList;
+  const initialList = editQuery.data?.wordList;
+  const initialSelectedWords = initialList?.items.map((item) => ({
+    wordId: item.wordId,
+    word: item.word,
+    difficulty: item.difficulty,
+    senses: item.senses,
+  })) ?? [];
+  const title = titleOverride ?? initialList?.title ?? "";
+  const description = descriptionOverride ?? initialList?.description ?? "";
+  const selectedWords = selectedWordsOverride ?? initialSelectedWords;
 
-    if (!list) return;
-
-    setTitle(list.title);
-    setDescription(list.description ?? "");
-    setSelectedWords(
-      list.items.map((item) => ({
-        wordId: item.wordId,
-        word: item.word,
-        difficulty: item.difficulty,
-        senses: item.senses,
-      }))
-    );
-  }, [editQuery.data]);
+  function updateSelectedWords(update: (current: VerifiedWord[]) => VerifiedWord[]) {
+    setSelectedWordsOverride((current) => update(current ?? initialSelectedWords));
+  }
 
   const updateMutation = useMutation({
     mutationFn: updateWordList,
@@ -105,14 +103,14 @@ export default function WordListsPage() {
 
   function closeModal() {
     setEditingId(null);
-    setTitle("");
-    setDescription("");
-    setSelectedWords([]);
+    setTitleOverride(null);
+    setDescriptionOverride(null);
+    setSelectedWordsOverride(null);
     updateMutation.reset();
   }
 
   function handleToggleWord(word: VerifiedWord) {
-    setSelectedWords((current) => {
+    updateSelectedWords((current) => {
       const exists = current.some(
         (item) => item.wordId === word.wordId
       );
@@ -126,7 +124,7 @@ export default function WordListsPage() {
   }
 
   function handleRemoveWord(wordId: string) {
-    setSelectedWords((current) =>
+    updateSelectedWords((current) =>
       current.filter((word) => word.wordId !== wordId)
     );
 
@@ -134,7 +132,7 @@ export default function WordListsPage() {
   }
 
  function handleMoveWord(fromIndex: number, toIndex: number) {
-  setSelectedWords((current) => {
+  updateSelectedWords((current) => {
     if (
       fromIndex < 0 ||
       toIndex < 0 ||
@@ -296,6 +294,9 @@ export default function WordListsPage() {
                   <button
                     onClick={() => {
                       updateMutation.reset();
+                      setTitleOverride(null);
+                      setDescriptionOverride(null);
+                      setSelectedWordsOverride(null);
                       setEditingId(list.id);
                     }}
                     className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
@@ -376,10 +377,10 @@ export default function WordListsPage() {
                     description={description}
                     disabled={updateMutation.isPending}
                     onTitleChange={(value) => {
-                      setTitle(value);
+                      setTitleOverride(value);
                       updateMutation.reset();
                     }}
-                    onDescriptionChange={setDescription}
+                    onDescriptionChange={setDescriptionOverride}
                   />
 
                   <div className="grid items-start gap-5 xl:grid-cols-[1.2fr_0.8fr]">

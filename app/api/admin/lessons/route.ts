@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/auth";
-import { LessonStatus } from "@prisma/client";
+import { LessonStatus, Prisma } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
+  await connection();
   const auth = await requireApiRole(request, "admin");
   if (!auth.ok) return auth.response;
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
       searchParams.get("status")?.trim().toUpperCase() || "ALL";
     const sortBy = searchParams.get("sortBy")?.trim() || "newest";
 
-    const where: any = {};
+    const where: Prisma.LessonWhereInput = {};
 
     // Word list filter
     if (
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Sorting
-    let orderBy: any = { createdAt: "desc" };
+    let orderBy: Prisma.LessonOrderByWithRelationInput | Prisma.LessonOrderByWithRelationInput[] = { createdAt: "desc" };
     if (sortBy === "oldest") {
       orderBy = { createdAt: "asc" };
     } else if (sortBy === "number_asc") {
@@ -152,7 +153,7 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const dataToUpdate: any = {};
+    const dataToUpdate: Prisma.LessonUpdateInput = {};
 
     if (status) {
       const normalizedStatus = String(status).toUpperCase();

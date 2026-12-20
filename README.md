@@ -4,6 +4,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 For the Memora app architecture, routes, learning flows, data model, design tokens, and local checks, see [PROJECT_GUIDE.md](./PROJECT_GUIDE.md).
 
+For the Preview deployment setup and Firebase/MongoDB requirements, see [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md).
+
 ## Getting Started
 
 First, run the development server:

@@ -99,7 +99,7 @@ export default function RecallStage({ words, onComplete }: Props) {
             onClick={() => answer(false)}
             className="flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-semibold text-red-700"
           >
-            <FiX /> Didn't remember
+            <FiX /> Didn&apos;t remember
           </button>
 
           <button

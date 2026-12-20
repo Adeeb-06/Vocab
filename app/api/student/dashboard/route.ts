@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { addDhakaCalendarDays, getDhakaDateKey } from "@/lib/student/dhaka-date";
 
 export async function GET(request: NextRequest) {
+  await connection();
   const auth = await requireApiRole(request, "user");
   if (!auth.ok) return auth.response;
 
