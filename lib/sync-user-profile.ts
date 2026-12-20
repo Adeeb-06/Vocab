@@ -1,5 +1,17 @@
 
 import type { User as FirebaseUser } from "firebase/auth";
+import { readApiResponse } from "@/lib/read-api-response";
+
+type SyncUserProfileResponse = {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+    role: "user" | "admin";
+    createdAt: string;
+  };
+};
 
 export async function syncUserProfile(
   firebaseUser: FirebaseUser,
@@ -16,13 +28,6 @@ export async function syncUserProfile(
     body: JSON.stringify(name ? { name } : {}),
   });
 
-  const result = await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      result.error || "We couldn't save your user profile."
-    );
-  }
-
+  const result = await readApiResponse<SyncUserProfileResponse>(response, "Profile sync");
   return result.user;
 }

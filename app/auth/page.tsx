@@ -12,6 +12,7 @@ import {
   type User as FirebaseUser,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { readApiResponse } from "@/lib/read-api-response";
 import { syncUserProfile } from "@/lib/sync-user-profile";
 
 type AuthFormValues = {
@@ -103,11 +104,7 @@ export default function AuthPage() {
       body: JSON.stringify({ idToken }),
     });
 
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Could not create your session.");
-    }
+    const result = await readApiResponse<{ role: "admin" | "user" }>(response, "Session creation");
 
     if (result.role !== "admin" && result.role !== "user") {
       throw new Error("Your account has an invalid role.");
