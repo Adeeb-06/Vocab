@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  transpilePackages: ["firebase-admin", "jwks-rsa", "jose"],
   turbopack: {
     rules: {
       "*.css": {
