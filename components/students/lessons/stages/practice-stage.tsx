@@ -13,10 +13,7 @@ interface Props {
 
 function shuffleWords(words: LessonWord[], seedText: string) {
   const shuffled = [...words];
-  let seed = Array.from(seedText).reduce(
-    (value, character) => (value * 31 + character.charCodeAt(0)) >>> 0,
-    7
-  );
+  let seed = Array.from(seedText).reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 7);
 
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -42,19 +39,17 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
   const [retryMisses, setRetryMisses] = useState<string[]>(initialState.practiceRetryMisses);
 
   const word = questions[index];
-  const options = useMemo(
-    () => word ? shuffleWords(words, word.id) : [],
-    [word, words]
-  );
+  const options = useMemo(() => word ? shuffleWords(words, word.id) : [], [word, words]);
 
   if (!questions.length) {
-    return <div className="py-12 text-center"><h2 className="text-xl font-bold">No practice questions available</h2><button onClick={() => onComplete(initialState.practiceCorrect, initialState.practiceRetryMisses)} className="mt-5 rounded-xl bg-violet-600 px-5 py-3 text-white">Continue</button></div>;
+    return <div className="rounded-3xl border border-border bg-card px-6 py-12 text-center"><h2 className="text-xl font-bold text-foreground">No practice questions available</h2><button onClick={() => onComplete(initialState.practiceCorrect, initialState.practiceRetryMisses)} className="mt-5 min-h-12 rounded-xl bg-primary px-5 font-semibold text-white">Continue</button></div>;
   }
 
   const sense = word.senses[0];
   const inRetry = index >= firstPassCount;
   const passIndex = inRetry ? index - firstPassCount : index;
   const passCount = inRetry ? questions.length - firstPassCount : firstPassCount;
+  const questionProgress = ((index + 1) / questions.length) * 100;
 
   function checkAnswer() {
     const isCorrect = answer.trim().toLocaleLowerCase() === word.word.trim().toLocaleLowerCase();
@@ -67,7 +62,9 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
     const wasCorrect = feedback;
     const nextCorrect = firstPassCorrect + (!inRetry && wasCorrect ? 1 : 0);
     const nextFirstMisses = !inRetry && !wasCorrect ? [...firstPassMisses, word.id] : firstPassMisses;
-    const nextRetryMisses = inRetry && !wasCorrect ? [...retryMisses, word.id] : retryMisses;
+    const nextRetryMisses = !wasCorrect
+      ? Array.from(new Set([...retryMisses, word.id]))
+      : retryMisses;
 
     setFirstPassCorrect(nextCorrect);
     setFirstPassMisses(nextFirstMisses);
@@ -104,34 +101,44 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
   }
 
   return (
-    <div className="mx-auto max-w-xl">
-      <p className="text-sm font-medium text-violet-600">STAGE 2 · WORD PRACTICE</p>
-      <h1 className="mt-3 text-2xl font-bold text-zinc-900">Choose the word that matches the meaning</h1>
-      <p className="mt-2 text-sm text-zinc-500">Use the lesson word bank below, or type your answer.</p>
-
-      <div className="mt-7 rounded-3xl border border-zinc-200 bg-white p-7 sm:p-9">
-        <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">{inRetry ? "Review round" : "Question"} {passIndex + 1} of {passCount}</p>
-        {sense?.partOfSpeech && <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-zinc-400">{sense.partOfSpeech}</p>}
-        <h2 className="mt-2 text-xl font-semibold text-zinc-900">{sense?.meaningEn || "Meaning not available"}</h2>
-        {sense?.meaningBn && <p className="mt-2 text-sm text-zinc-500">{sense.meaningBn}</p>}
-
-        <div className="mt-6">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Words in this round</p>
-          <div className="grid max-h-40 grid-cols-2 gap-2 overflow-y-auto rounded-xl border border-zinc-100 bg-zinc-50 p-3 sm:grid-cols-3">
-            {options.map((option) => (
-              <button key={option.id} type="button" disabled={feedback !== null} onClick={() => { setAnswer(option.word); onProgress({ practiceAnswer: option.word }); }} className={`rounded-lg border px-3 py-2 text-left text-sm font-medium transition disabled:cursor-not-allowed ${answer === option.word ? "border-violet-400 bg-violet-100 text-violet-800" : "border-zinc-200 bg-white text-zinc-700 hover:border-violet-300 hover:bg-violet-50"}`}>
-                {option.word}
-              </button>
-            ))}
-          </div>
+    <div className="mx-auto w-full max-w-2xl pb-2">
+      <div className="mb-5 sm:mb-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full bg-sage px-3 py-1.5 text-xs font-bold text-primary"><span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />Stage 2 <span className="text-primary/50">/</span> Word practice</span>
+          <span className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted">{inRetry ? "Review round" : "First pass"}</span>
         </div>
-
-        <input value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ practiceAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && feedback === null && answer.trim()) checkAnswer(); }} disabled={feedback !== null} placeholder="Type the matching word..." autoComplete="off" className="mt-4 w-full rounded-xl border border-zinc-200 px-4 py-3 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 disabled:bg-zinc-50" />
-
-        {feedback !== null && <div className={`mt-4 rounded-xl p-4 text-sm ${feedback ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}><div className="flex items-center gap-2 font-semibold">{feedback ? <FiCheck /> : <FiX />}{feedback ? "Correct!" : `The correct word is ${word.word}.`}</div></div>}
+        <div className="mt-4 flex items-end justify-between gap-3"><div><h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Find the word that fits</h2><p className="mt-1 text-sm text-muted">Choose from the word bank or type your answer.</p></div><span className="shrink-0 text-xs font-bold tabular-nums text-primary sm:text-sm">{passIndex + 1}<span className="font-medium text-muted"> / {passCount}</span></span></div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-soft-green" role="progressbar" aria-label="Practice questions" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={index + 1}><div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${questionProgress}%` }} /></div>
       </div>
 
-      {feedback === null ? <button disabled={!answer.trim()} onClick={checkAnswer} className="mt-5 w-full rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Check answer</button> : <button onClick={nextQuestion} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white">{index === questions.length - 1 ? "Finish practice" : "Next question"} <FiArrowRight /></button>}
+      <section className="overflow-hidden rounded-[1.35rem] border border-border bg-card shadow-[0_12px_40px_-28px_var(--primary)] sm:rounded-[1.6rem]">
+        <div className="border-b border-border bg-sage/50 px-5 py-5 sm:px-8 sm:py-7">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-primary">Meaning</span>
+            {sense?.partOfSpeech && <span className="rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-muted">{sense.partOfSpeech}</span>}
+          </div>
+          <h3 className="mt-3 text-lg font-semibold leading-7 text-foreground sm:text-xl sm:leading-8">{sense?.meaningEn || "Meaning not available"}</h3>
+          {sense?.meaningBn && <p lang="bn" className="mt-1 text-sm leading-6 text-muted sm:text-base">{sense.meaningBn}</p>}
+        </div>
+
+        <div className="p-5 sm:p-8">
+          <div className="flex items-baseline justify-between gap-3"><h3 className="text-sm font-bold text-foreground">Choose a word</h3><span className="text-xs text-muted">{options.length} options</span></div>
+          <div className="mt-3 grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:max-h-64 sm:grid-cols-3 sm:gap-2.5">
+            {options.map((option) => {
+              const selected = answer === option.word;
+              return <button key={option.id} type="button" disabled={feedback !== null} aria-pressed={selected} onClick={() => { setAnswer(option.word); onProgress({ practiceAnswer: option.word }); }} className={`min-h-12 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed ${selected ? "border-primary bg-sage text-primary ring-1 ring-primary/15" : "border-border bg-card text-foreground hover:border-primary/30 hover:bg-background"}`}>{option.word}</button>;
+            })}
+          </div>
+
+          <div className="my-5 flex items-center gap-3 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted"><span className="h-px flex-1 bg-border" />or type it<span className="h-px flex-1 bg-border" /></div>
+          <label htmlFor="practice-answer" className="mb-2 block text-sm font-semibold text-foreground">Your answer</label>
+          <input id="practice-answer" value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ practiceAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && feedback === null && answer.trim()) checkAnswer(); }} disabled={feedback !== null} placeholder="Type the matching word" autoComplete="off" className="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-base text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-background" />
+
+          {feedback !== null && <div role="status" aria-live="polite" className={`mt-4 flex items-start gap-3 rounded-xl p-4 text-sm ${feedback ? "bg-soft-green text-primary" : "bg-soft-orange text-foreground"}`}><span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${feedback ? "bg-primary text-white" : "bg-accent text-foreground"}`}>{feedback ? <FiCheck className="h-4 w-4" /> : <FiX className="h-4 w-4" />}</span><div><p className="font-bold">{feedback ? "That’s right." : "Not quite — keep practicing."}</p>{!feedback && <p className="mt-1 text-muted">The answer is <strong className="font-bold text-foreground">{word.word}</strong>.</p>}</div></div>}
+        </div>
+      </section>
+
+      {feedback === null ? <button type="button" disabled={!answer.trim()} onClick={checkAnswer} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm shadow-primary/10 transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45 sm:mt-5">Check answer<FiCheck className="h-4 w-4" aria-hidden="true" /></button> : <button type="button" onClick={nextQuestion} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mt-5">{index === questions.length - 1 ? "Finish practice" : "Next question"}<FiArrowRight className="h-4 w-4" aria-hidden="true" /></button>}
     </div>
   );
 }

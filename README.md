@@ -1,5 +1,9 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Project guide
+
+For the Memora app architecture, routes, learning flows, data model, design tokens, and local checks, see [PROJECT_GUIDE.md](./PROJECT_GUIDE.md).
+
 ## Getting Started
 
 First, run the development server:

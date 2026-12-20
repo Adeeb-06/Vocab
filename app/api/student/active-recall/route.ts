@@ -66,7 +66,7 @@ function safeState(value: unknown, wordCount: number, snapshot: SnapshotItem[]):
       ? Math.min(Math.max(Number(source.clozeIndex), 0), snapshot.length * 2)
       : 0,
     clozeWordListUses: Number.isInteger(source.clozeWordListUses)
-      ? Math.min(Math.max(Number(source.clozeWordListUses), 0), 3)
+      ? Math.min(Math.max(Number(source.clozeWordListUses), 0), 5)
       : 0,
     clozeAnswers: answers as unknown as ActiveRecallState["clozeAnswers"],
     clozeAnswer: typeof source.clozeAnswer === "string" ? source.clozeAnswer.slice(0, 500) : "",
@@ -323,7 +323,7 @@ export async function PATCH(request: NextRequest) {
       || ![0, 1].includes(state.stage)
       || !Number.isInteger(state.learningIndex) || state.learningIndex < 0
       || !Number.isInteger(state.clozeIndex) || state.clozeIndex < 0
-      || !Number.isInteger(state.clozeWordListUses) || state.clozeWordListUses < 0 || state.clozeWordListUses > 3
+      || !Number.isInteger(state.clozeWordListUses) || state.clozeWordListUses < 0 || state.clozeWordListUses > 5
       || !Array.isArray(state.clozeAnswers) || state.clozeAnswers.length > 2000
       || typeof state.clozeAnswer !== "string" || state.clozeAnswer.length > 500) {
       return NextResponse.json({ error: "Invalid active recall progress." }, { status: 400 });

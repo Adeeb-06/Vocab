@@ -47,6 +47,9 @@ model User {
   email       String   @unique
   image       String?
 
+  todayLearningMinutes Float  @default(0)
+  todayLearningDate    String?
+
   role        UserRole @default(user)
 
   // Learning relations
@@ -54,12 +57,27 @@ model User {
   lessonProgress UserLessonProgress[]
   wordProgress   UserWordProgress[]
   activeRecallSession UserActiveRecallSession?
+  dailyLearningActivities UserDailyLearningActivity[]
    answerAttempts UserAnswerAttempt[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@map("users")
+}
+
+model UserDailyLearningActivity {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String   @db.ObjectId
+  dateKey         String
+  learningSeconds Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dateKey])
+  @@map("user_daily_learning_activities")
 }
 
 model Word {

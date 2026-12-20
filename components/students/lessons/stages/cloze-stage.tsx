@@ -30,7 +30,11 @@ interface AnswerResult {
   isCorrect: boolean;
 }
 
-export default function ClozeStage({ shuffleKey, words, submitAnswers, initialState, onProgress, onRestart, showRestartButton = true, stageLabel = "STAGE 3 · CLOZE CHALLENGE", heading = "Complete the sentence", instructions = "Answer each question. Your answers will be checked together when you submit the full cloze assessment.", summaryTitle = "CLOZE CHALLENGE COMPLETE", continueLabel = "Continue to lesson results", onComplete }: Props) {
+function displayPrompt(prompt: string) {
+  return prompt.replace(/{{\s*(?:blank|answer|word)\s*}}|\[\s*(?:blank|answer|word)\s*\]|<\s*(?:blank|answer|word)\s*>|_{2,}/gi, "____");
+}
+
+export default function ClozeStage({ shuffleKey, words, submitAnswers, initialState, onProgress, onRestart, showRestartButton = true, stageLabel = "STAGE 4 · CLOZE CHALLENGE", heading = "Complete the sentence", instructions = "Answer each question. Your answers will be checked together when you submit the full cloze assessment.", summaryTitle = "CLOZE CHALLENGE COMPLETE", continueLabel = "Continue to lesson results", onComplete }: Props) {
   const questions = useMemo(
     () => {
       const remaining = words
@@ -71,7 +75,7 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState("");
   const [restartError, setRestartError] = useState("");
-  const [wordListUses, setWordListUses] = useState(() => Math.min(Math.max(initialState.clozeWordListUses, 0), 3));
+  const [wordListUses, setWordListUses] = useState(() => Math.min(Math.max(initialState.clozeWordListUses, 0), 5));
   const [showWordList, setShowWordList] = useState(false);
 
   async function restartFromStageOne() {
@@ -158,11 +162,11 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
 
   if (!questions.length) {
     return (
-      <div className="mx-auto max-w-xl py-12 text-center">
-        <p className="text-sm font-medium text-violet-600">{stageLabel}</p>
-        <h2 className="mt-3 text-xl font-bold text-zinc-900">No cloze questions available yet</h2>
-        <p className="mt-2 text-sm text-zinc-500">There are no verified cloze questions for this lesson. You can continue to your lesson results.</p>
-        <button onClick={() => onComplete(0, 0)} className="mt-6 rounded-xl bg-violet-600 px-5 py-3 text-white">Continue</button>
+      <div className="mx-auto max-w-xl rounded-3xl border border-border bg-card px-6 py-10 text-center sm:px-9">
+        <p className="text-xs font-bold tracking-[0.13em] text-primary">{stageLabel}</p>
+        <h2 className="mt-3 text-xl font-bold text-foreground">No cloze questions available yet</h2>
+        <p className="mt-2 text-sm leading-6 text-muted">There are no verified cloze questions for this lesson. You can continue to your lesson results.</p>
+        <button onClick={() => onComplete(0, 0)} className="mt-6 min-h-12 rounded-xl bg-primary px-5 text-sm font-bold text-white">Continue</button>
       </div>
     );
   }
@@ -173,40 +177,40 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
 
     return (
       <div className="mx-auto max-w-2xl">
-        <div className="rounded-3xl border border-zinc-200 bg-white p-7 text-center sm:p-9">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-50 text-violet-600"><FiCheckCircle size={28} /></div>
+        <div className="rounded-3xl border border-border bg-card p-6 text-center shadow-sm sm:p-9">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-soft-green text-primary"><FiCheckCircle size={28} /></div>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <p className="text-sm font-semibold text-violet-600">{summaryTitle}</p>
+            <p className="text-xs font-bold tracking-[0.13em] text-primary">{summaryTitle}</p>
             {showRestartButton && <button
               type="button"
               onClick={restartFromStageOne}
               disabled={restarting}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted hover:bg-background disabled:opacity-50"
             >
               <FiRefreshCw size={13} />
               {restarting ? "Saving restart..." : "Start from Stage 1"}
             </button>}
           </div>
-          {restartError && <p role="alert" className="mt-2 text-sm text-red-600">{restartError}</p>}
-          <h1 className="mt-2 text-3xl font-bold text-zinc-900">{correct} of {questions.length} correct</h1>
-          <p className="mt-2 text-zinc-500">Your cloze score is {percentage}%.</p>
+          {restartError && <p role="alert" className="mt-2 text-sm text-error">{restartError}</p>}
+          <h1 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">{correct} of {questions.length} correct</h1>
+          <p className="mt-2 text-sm text-muted">Your cloze score is {percentage}%.</p>
         </div>
 
-        <div className="mt-5 rounded-2xl border border-zinc-200 bg-white p-5">
-          <h2 className="font-semibold text-zinc-900">Answer review</h2>
-          <div className="mt-4 space-y-3">
+        <div className="mt-4 rounded-3xl border border-border bg-card p-4 sm:mt-5 sm:p-6">
+          <h2 className="font-bold text-foreground">Answer review</h2>
+          <div className="mt-4 space-y-2.5">
             {answers.map((item, itemIndex) => (
-              <div key={item.id} className={`rounded-xl p-4 text-sm ${item.isCorrect ? "bg-emerald-50" : "bg-amber-50"}`}>
-                <p className="font-medium text-zinc-900">{itemIndex + 1}. {item.prompt}</p>
-                <p className="mt-2 text-zinc-600">Your answer: <span className="font-medium">{item.answer}</span></p>
-                {!item.isCorrect && <p className="mt-1 text-zinc-700">Correct answer: <span className="font-semibold">{item.correctAnswer}</span></p>}
-                {item.explanation && <p className="mt-2 text-zinc-600">{item.explanation}</p>}
+              <div key={item.id} className={`rounded-xl p-4 text-sm ${item.isCorrect ? "bg-soft-green/60" : "bg-soft-orange/55"}`}>
+                <p className="font-semibold leading-6 text-foreground">{itemIndex + 1}. {displayPrompt(item.prompt)}</p>
+                <p className="mt-2 text-muted">Your answer: <span className="font-semibold text-foreground">{item.answer}</span></p>
+                {!item.isCorrect && <p className="mt-1 text-muted">Correct answer: <span className="font-semibold text-primary">{item.correctAnswer}</span></p>}
+                {item.explanation && <p className="mt-2 leading-6 text-muted">{item.explanation}</p>}
               </div>
             ))}
           </div>
         </div>
 
-        <button onClick={() => onComplete(correct, questions.length)} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3.5 font-semibold text-white">{continueLabel} <FiArrowRight /></button>
+        <button onClick={() => onComplete(correct, questions.length)} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 sm:mt-5">{continueLabel} <FiArrowRight /></button>
       </div>
     );
   }
@@ -221,98 +225,61 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
       setShowWordList(false);
       return;
     }
-    if (wordListUses >= 3) return;
+    if (wordListUses >= 5) return;
     const nextUses = wordListUses + 1;
     setWordListUses(nextUses);
     setShowWordList(true);
     onProgress({ clozeWordListUses: nextUses });
   }
 
+  const patternNames: Record<string, string> = {
+    meaning_blank: "Meaning",
+    sentence_blank: "Sentence",
+    collocation_blank: "Collocation",
+    multiple_choice: "Choose the answer",
+  };
+  const questionProgress = ((index + 1) / questions.length) * 100;
+
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className={`mx-auto w-full pb-2 ${hasChoices ? "max-w-3xl" : "max-w-5xl"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-medium text-violet-600">{stageLabel}</p>
-        {showRestartButton && <button
-          type="button"
-          onClick={restartFromStageOne}
-          disabled={restarting || submitting}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
-        >
-          <FiRefreshCw size={13} />
-          {restarting ? "Saving restart..." : "Start from Stage 1"}
-        </button>}
+        <span className="inline-flex items-center gap-2 rounded-full bg-sage px-3 py-1.5 text-xs font-bold text-primary"><span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />{stageLabel}</span>
+        {showRestartButton && <button type="button" onClick={restartFromStageOne} disabled={restarting || submitting} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted transition hover:bg-background disabled:opacity-50"><FiRefreshCw size={13} aria-hidden="true" />{restarting ? "Saving restart..." : "Start from Stage 1"}</button>}
       </div>
-      {restartError && <p role="alert" className="mt-2 text-sm text-red-600">{restartError}</p>}
-      <h1 className="mt-3 text-2xl font-bold text-zinc-900">{heading}</h1>
-      <p className="mt-2 text-sm text-zinc-500">{instructions}</p>
+      {restartError && <p role="alert" className="mt-2 text-sm text-error">{restartError}</p>}
+      <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4"><div><h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">{heading}</h1><p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{instructions}</p></div><span className="shrink-0 text-xs font-bold tabular-nums text-primary sm:pb-1">Question {index + 1} of {questions.length}</span></div>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-soft-green" role="progressbar" aria-label="Cloze questions" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={index + 1}><div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${questionProgress}%` }} /></div>
 
-      <div className={`mt-7 grid items-start gap-5 ${hasChoices ? "" : "lg:grid-cols-[minmax(0,1fr)_17rem]"}`}>
-      <div>
-      <div className="rounded-3xl border border-zinc-200 bg-white p-7 sm:p-9">
-        <div className="flex items-center justify-between text-xs text-zinc-400"><span>Question {index + 1} of {questions.length}</span><span>{question.pattern.replaceAll("_", " ")}</span></div>
-        <p className="mt-7 text-lg font-medium leading-8 text-zinc-900">{question.prompt}</p>
-        {question.pattern === "meaning_blank" && question.hint && (
-          <p role="note" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <span className="font-semibold">Hint:</span> {question.hint}
-          </p>
-        )}
-        {hasChoices ? (
-          <div role="group" aria-label="Answer choices" className="mt-7 grid gap-3">
-            {questionOptions.map((option, optionIndex) => {
-              const selected = answer === option;
-              return (
-                <button
-                  key={`${question.id}-${option}`}
-                  type="button"
-                  aria-pressed={selected}
-                  disabled={result !== null || submitting || restarting}
-                  onClick={() => {
-                    setAnswer(option);
-                    onProgress({ clozeAnswer: option });
-                  }}
-                  className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition ${
-                    selected
-                      ? "border-violet-500 bg-violet-50 text-violet-900"
-                      : "border-zinc-200 bg-white text-zinc-800 hover:border-violet-300"
-                  } disabled:cursor-default`}
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600">
-                    {String.fromCharCode(65 + optionIndex)}
-                  </span>
-                  <span>{option}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <input value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ clozeAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && result === null && answer.trim() && !submitting && !restarting) saveAnswer(); }} disabled={result !== null || submitting || restarting} placeholder="Your answer..." autoComplete="off" className="mt-7 w-full rounded-xl border border-zinc-200 px-4 py-3 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 disabled:bg-zinc-50" />
-        )}
+      <div className={`mt-5 grid items-start gap-4 sm:mt-6 sm:gap-5 ${hasChoices ? "" : "lg:grid-cols-[minmax(0,1fr)_18rem]"}`}>
+        <div className="min-w-0">
+          <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[0_12px_40px_-28px_var(--primary)]">
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-sage/50 px-5 py-3.5 sm:px-7"><span className="text-xs font-semibold text-muted">Fill in the blank</span><span className="rounded-full bg-card px-2.5 py-1 text-[0.68rem] font-bold capitalize text-primary">{patternNames[question.pattern] ?? question.pattern.replaceAll("_", " ")}</span></div>
+            <div className="p-5 sm:p-7">
+              <p className="break-words text-lg font-semibold leading-8 text-foreground sm:text-xl sm:leading-9">{displayPrompt(question.prompt)}</p>
+              {question.pattern === "meaning_blank" && question.hint && <p role="note" className="mt-4 rounded-xl border border-border bg-soft-orange/45 px-4 py-3 text-sm leading-6 text-foreground"><span className="font-bold text-primary">Hint</span><span className="px-2 text-muted">·</span>{question.hint}</p>}
+              {hasChoices ? (
+                <div role="group" aria-label="Answer choices" className="mt-5 grid gap-2.5 sm:grid-cols-2 sm:gap-3">
+                  {questionOptions.map((option, optionIndex) => {
+                    const selected = answer === option;
+                    return <button key={`${question.id}-${option}`} type="button" aria-pressed={selected} disabled={result !== null || submitting || restarting} onClick={() => { setAnswer(option); onProgress({ clozeAnswer: option }); }} className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${selected ? "border-primary bg-sage text-primary ring-1 ring-primary/15" : "border-border bg-card text-foreground hover:border-primary/30 hover:bg-background"} disabled:cursor-not-allowed`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${selected ? "bg-primary text-white" : "bg-background text-muted"}`}>{String.fromCharCode(65 + optionIndex)}</span><span className="min-w-0 break-words">{option}</span></button>;
+                  })}
+                </div>
+              ) : (
+                <div className="mt-5"><label htmlFor="cloze-answer" className="mb-2 block text-sm font-semibold text-foreground">Your answer</label><input id="cloze-answer" value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ clozeAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && result === null && answer.trim() && !submitting && !restarting) saveAnswer(); }} disabled={result !== null || submitting || restarting} placeholder="Type the missing word" autoComplete="off" className="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-base text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-background" /></div>
+              )}
+              {result && <p role="status" className="mt-4 rounded-xl bg-soft-green/65 px-4 py-3 text-sm leading-6 text-primary">Answer saved. You&apos;ll see the result after all questions are checked.</p>}
+              {error && <p role="alert" className="mt-4 rounded-xl bg-soft-orange/60 px-4 py-3 text-sm leading-6 text-error">{error}</p>}
+            </div>
+          </section>
 
-        {/* {result && <div className="mt-4 rounded-xl bg-violet-50 p-4 text-sm text-violet-900">
-          <p className="font-semibold">Answer saved for the final check.</p>
-          <p className="mt-1">Your score and feedback will appear after you submit all questions.</p>
-        </div>} */}
-        {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
-      </div>
-
-      {result ? <button onClick={nextQuestion} disabled={submitting || restarting} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:cursor-wait disabled:opacity-60">{submitting ? "Checking all answers..." : index === questions.length - 1 ? "Submit all answers" : "Next question"} <FiArrowRight /></button> : <button onClick={saveAnswer} disabled={!answer.trim() || submitting || restarting} className="mt-5 w-full rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Save answer</button>}
-      </div>
-
-      {!hasChoices && <aside className="rounded-2xl border border-violet-100 bg-violet-50/70 p-5" aria-label="Lesson word list">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold text-zinc-900">Lesson words</h2>
-            <p className="mt-1 text-xs text-zinc-500">Words only · {3 - wordListUses} reveals left</p>
-          </div>
-          <button type="button" onClick={toggleWordList} disabled={!showWordList && wordListUses >= 3} aria-expanded={showWordList} aria-controls="cloze-lesson-word-list" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-violet-800 shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
-            {showWordList ? <><FiEyeOff aria-hidden="true" /> Hide</> : <><FiEye aria-hidden="true" /> Show</>}
-          </button>
+          {result ? <button type="button" onClick={nextQuestion} disabled={submitting || restarting} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60 sm:mt-4">{submitting ? "Checking all answers..." : index === questions.length - 1 ? "Submit all answers" : "Next question"}<FiArrowRight aria-hidden="true" /></button> : <button type="button" onClick={saveAnswer} disabled={!answer.trim() || submitting || restarting} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:mt-4">Save answer<FiCheckCircle className="h-4 w-4" aria-hidden="true" /></button>}
         </div>
-        <ol id="cloze-lesson-word-list" hidden={!showWordList} className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-sm text-zinc-800 sm:grid-cols-3 lg:grid-cols-1">
-          {words.map((word, wordIndex) => <li key={word.id} className="min-w-0 truncate"><span className="mr-1.5 text-xs text-zinc-400">{wordIndex + 1}.</span>{word.word}</li>)}
-        </ol>
-        {!showWordList && <p className="mt-4 text-sm text-zinc-600">Reveal the word list if you need a reminder.</p>}
-      </aside>}
+
+        {!hasChoices && <aside className="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-label="Lesson word list">
+          <div className="flex items-center justify-between gap-3"><div><h2 className="font-bold text-foreground">Lesson words</h2><p className="mt-1 text-xs text-muted">A reminder, when you need it · {5 - wordListUses} reveals left</p></div><button type="button" onClick={toggleWordList} disabled={!showWordList && wordListUses >= 5} aria-expanded={showWordList} aria-controls="cloze-lesson-word-list" className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-sage px-3 text-xs font-bold text-primary disabled:cursor-not-allowed disabled:opacity-50">{showWordList ? <><FiEyeOff aria-hidden="true" /> Hide</> : <><FiEye aria-hidden="true" /> Reveal</>}</button></div>
+          <ol id="cloze-lesson-word-list" hidden={!showWordList} className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-4 text-sm text-foreground sm:grid-cols-3 lg:grid-cols-1">{words.map((word, wordIndex) => <li key={word.id} className="min-w-0 truncate"><span className="mr-1.5 text-xs tabular-nums text-muted">{String(wordIndex + 1).padStart(2, "0")}</span>{word.word}</li>)}</ol>
+          {!showWordList && <p className="mt-4 text-sm leading-6 text-muted">Try recalling it first. The word list is here if you get stuck.</p>}
+        </aside>}
       </div>
     </div>
   );

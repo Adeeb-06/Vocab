@@ -132,7 +132,7 @@ export async function PATCH(
       Number.isInteger(state.practiceCorrect) && state.practiceCorrect >= 0 &&
       Number.isInteger(state.synonymIndex) && state.synonymIndex >= 0 &&
       Number.isInteger(state.clozeIndex) && state.clozeIndex >= 0 &&
-      Number.isInteger(state.clozeWordListUses) && state.clozeWordListUses >= 0 && state.clozeWordListUses <= 3 &&
+      Number.isInteger(state.clozeWordListUses) && state.clozeWordListUses >= 0 && state.clozeWordListUses <= 5 &&
       Array.isArray(state.practiceRetryIds) &&
       Array.isArray(state.practiceFirstPassMisses) &&
       Array.isArray(state.practiceRetryMisses) &&

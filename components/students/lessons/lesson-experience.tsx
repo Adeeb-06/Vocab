@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { FiAlertCircle, FiArrowLeft, FiRefreshCw } from "react-icons/fi";
+import { FiAlertCircle, FiArrowLeft, FiCheck, FiRefreshCw } from "react-icons/fi";
 
 import { useStudentLesson } from "@/hooks/students/use-lesson-detail";
 
@@ -16,6 +16,7 @@ import {
   startStudentLesson,
   type LessonResumeState,
 } from "@/lib/student/lesson-detail";
+import { recordStudentLearningTime } from "@/lib/student/dashboard";
 
 import LearningStage from "./stages/learning-stage";
 import PracticeStage from "./stages/practice-stage";
@@ -135,7 +136,7 @@ export default function LessonExperience({ lessonId }: Props) {
           ? Math.min(Math.max(stored.clozeIndex, 0), clozeQuestionCount)
           : 0,
       clozeWordListUses: Number.isInteger(stored.clozeWordListUses)
-        ? Math.min(Math.max(stored.clozeWordListUses, 0), 3)
+        ? Math.min(Math.max(stored.clozeWordListUses, 0), 5)
         : 0,
       clozeOrderVersion: 3,
       practiceRetryIds: Array.isArray(stored.practiceRetryIds) ? stored.practiceRetryIds.filter((id) => currentBatch.some((word) => word.id === id)) : [],
@@ -178,6 +179,66 @@ export default function LessonExperience({ lessonId }: Props) {
     return [...incorrectByWord.entries()].filter(([, count]) => count >= 2).map(([wordId]) => wordId);
   }, [resumeState.clozeAnswers, words]);
   const currentBatch = wordBatches[resumeState.batchIndex] ?? [];
+  const shouldTrackLearningTime = Boolean(lesson) && !starting && stage < 4;
+
+  useEffect(() => {
+    if (!shouldTrackLearningTime) return;
+
+    let pendingSeconds = 0;
+    let lastSampleAt = Date.now();
+    let lastActivityAt = lastSampleAt;
+    let sending = false;
+
+    const sendTime = (keepalive = false) => {
+      if (sending) return;
+      const durationSeconds = Math.min(60, Math.floor(pendingSeconds));
+      if (durationSeconds < 10) return;
+
+      pendingSeconds -= durationSeconds;
+      sending = true;
+      void recordStudentLearningTime(durationSeconds, keepalive)
+        .catch(() => {
+          pendingSeconds += durationSeconds;
+        })
+        .finally(() => {
+          sending = false;
+          if (pendingSeconds >= 60) sendTime();
+        });
+    };
+
+    const sampleTime = () => {
+      const now = Date.now();
+      const elapsedSeconds = Math.min(20, Math.max(0, (now - lastSampleAt) / 1000));
+      if (document.visibilityState === "visible" && now - lastActivityAt < 120_000) {
+        pendingSeconds += elapsedSeconds;
+      }
+      lastSampleAt = now;
+      if (pendingSeconds >= 60) sendTime();
+    };
+
+    const markActivity = () => {
+      lastActivityAt = Date.now();
+    };
+    const handleVisibility = () => {
+      lastSampleAt = Date.now();
+      if (document.visibilityState === "hidden") sendTime(true);
+      else markActivity();
+    };
+
+    const interval = window.setInterval(sampleTime, 15_000);
+    const activityEvents = ["pointerdown", "keydown", "touchstart", "scroll"] as const;
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, markActivity, { passive: true }));
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handleVisibility);
+
+    return () => {
+      window.clearInterval(interval);
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, markActivity));
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handleVisibility);
+      sendTime(true);
+    };
+  }, [shouldTrackLearningTime]);
 
   const enqueueProgressSave = useCallback((state: LessonResumeState) => {
     progressSaveQueue.current = progressSaveQueue.current
@@ -284,30 +345,30 @@ export default function LessonExperience({ lessonId }: Props) {
   if (isLoading || starting || (!data && !isError)) {
     return (
       <div className="mx-auto max-w-2xl animate-pulse space-y-5">
-        <div className="h-5 w-32 rounded bg-zinc-200" />
-        <div className="h-10 w-64 rounded bg-zinc-200" />
-        <div className="h-72 rounded-3xl bg-zinc-200" />
+        <div className="h-5 w-32 rounded bg-soft-green" />
+        <div className="h-28 rounded-3xl bg-soft-green" />
+        <div className="h-72 rounded-3xl bg-soft-green" />
       </div>
     );
   }
 
   if (isError || startError || !lesson) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-red-100 bg-red-50 p-8 text-center">
-        <FiAlertCircle className="mx-auto text-3xl text-red-500" />
+      <div className="mx-auto max-w-xl rounded-3xl border border-error/20 bg-card p-8 text-center">
+        <FiAlertCircle className="mx-auto text-3xl text-error" />
 
-        <h2 className="mt-3 font-semibold text-zinc-900">
+        <h2 className="mt-3 font-semibold text-foreground">
           Unable to open this lesson
         </h2>
 
-        <p className="mt-2 text-sm text-zinc-600">
+        <p className="mt-2 text-sm text-muted">
           {startError ||
             (error instanceof Error ? error.message : "Lesson not found.")}
         </p>
 
         <button
           onClick={() => refetch()}
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white"
+          className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white"
         >
           <FiRefreshCw /> Try again
         </button>
@@ -317,11 +378,11 @@ export default function LessonExperience({ lessonId }: Props) {
 
   if (!words.length) {
     return (
-      <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center">
-        <h2 className="font-semibold text-zinc-900">This lesson has no words</h2>
+      <div className="rounded-2xl border border-border bg-card p-8 text-center">
+        <h2 className="font-semibold text-foreground">This lesson has no words</h2>
         <Link
           href="/dashboard/lessons"
-          className="mt-4 inline-block text-sm text-violet-600"
+          className="mt-4 inline-block text-sm font-semibold text-primary"
         >
           Back to lessons
         </Link>
@@ -331,44 +392,49 @@ export default function LessonExperience({ lessonId }: Props) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-8">
+      <header className="mb-6 sm:mb-8">
         <Link
           href="/dashboard/lessons"
-          className="inline-flex items-center gap-2 text-sm text-zinc-500 hover:text-zinc-900"
+          className="inline-flex min-h-10 items-center gap-2 rounded-lg pr-2 text-sm font-medium text-muted transition hover:text-primary"
         >
-          <FiArrowLeft /> Back to lessons
+          <FiArrowLeft aria-hidden="true" /> Back to lessons
         </Link>
 
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">
-              LESSON {lesson.lessonNumber}
-            </p>
-            <h1 className="mt-1 text-2xl font-bold text-zinc-900 sm:text-3xl">
-              {lesson.title}
-            </h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              {words.length} words · {stages[stage]}
-              {stage < 2 && ` · Batch ${resumeState.batchIndex + 1} of ${wordBatches.length}`}
-            </p>
+        <section aria-label="Lesson progress" className="mt-2 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-sage px-2.5 py-1 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-primary">Lesson {String(lesson.lessonNumber).padStart(2, "0")}</span>
+                {stage < 2 && <span className="rounded-full bg-background px-2.5 py-1 text-xs font-medium text-muted">Batch {resumeState.batchIndex + 1} of {wordBatches.length}</span>}
+              </div>
+              <h1 className="mt-2 text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">{lesson.title}</h1>
+              <p className="mt-1 text-sm text-muted">{words.length} words <span className="px-1 text-border">·</span> {stages[stage]}</p>
+            </div>
+            <span className="shrink-0 rounded-xl bg-soft-green px-3 py-2 text-center text-xs font-bold text-primary"><span className="block text-base tabular-nums">{stage + 1}<span className="font-medium text-muted">/{stages.length}</span></span><span>step</span></span>
           </div>
 
-          <span className="text-sm text-zinc-500">
-            Step {stage + 1} of {stages.length}
-          </span>
-        </div>
-
-        <div className="mt-5 flex gap-1.5">
-          {stages.map((item, index) => (
-            <div
-              key={item}
-              className={`h-1.5 flex-1 rounded-full ${
-                index <= stage ? "bg-violet-600" : "bg-zinc-200"
-              }`}
-            />
-          ))}
-        </div>
-      </div>
+          <ol aria-label="Lesson stages" className="mt-5 grid grid-cols-5 gap-1.5 sm:gap-3">
+            {stages.map((item, index) => {
+              const isComplete = index < stage;
+              const isCurrent = index === stage;
+              const shortLabels = ["Learn", "Practice", "Related", "Cloze", "Results"];
+              return (
+                <li key={item} aria-current={isCurrent ? "step" : undefined} className="min-w-0">
+                  <div className={`h-1.5 rounded-full ${index <= stage ? "bg-primary" : "bg-soft-green"}`} />
+                  <div className="mt-2 flex min-w-0 items-center gap-1 sm:gap-1.5">
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-bold ${isCurrent ? "bg-accent text-foreground" : isComplete ? "bg-soft-green text-primary" : "bg-background text-muted"}`}>
+                      {isComplete ? <FiCheck className="h-3 w-3" aria-hidden="true" /> : index + 1}
+                    </span>
+                    <span className={`truncate text-[0.7rem] font-semibold sm:text-xs ${isCurrent ? "text-primary" : "text-muted"}`}>
+                      <span className="sm:hidden">{shortLabels[index]}</span><span className="hidden sm:inline">{item}</span>
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      </header>
 
       {stage === 0 && (
         <LearningStage
@@ -446,6 +512,7 @@ export default function LessonExperience({ lessonId }: Props) {
       {stage === 4 && (
         <>
           <ResultsStage
+            lessonTitle={lesson.title}
             reviewWords={words.filter((word) => reviewIds.includes(word.id)).map((word) => word.word)}
             extraCareWords={words.filter((word) => extraCareWordIds.includes(word.id)).map((word) => word.word)}
             practiceCorrect={practiceCorrect}

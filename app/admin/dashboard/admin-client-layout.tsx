@@ -60,9 +60,12 @@ export default function AdminClientLayout({
 
   const displayName = user.displayName || "Admin";
 
-  const avatarFallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    displayName,
-  )}&background=eeeef2&color=27272a`;
+  const initials = displayName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
  const links = [
   {
@@ -93,7 +96,7 @@ export default function AdminClientLayout({
 ];
 
   return (
-    <div className="min-h-screen bg-[#f8f8fa] text-zinc-900">
+    <div className="min-h-screen bg-background text-foreground">
       <DashboardSidebar
         user={user}
         isOpen={sidebarOpen}
@@ -102,14 +105,14 @@ export default function AdminClientLayout({
         links={links}
       />
 
-      <div className="min-h-screen lg:pl-[200px]">
-        <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-zinc-200/70 bg-white/90 px-5 backdrop-blur-xl sm:px-8">
+      <div className="min-h-screen pb-20 md:pb-0 md:pl-[5.25rem] lg:pl-64">
+        <header className="sticky top-0 z-30 flex h-[4.5rem] items-center justify-between border-b border-border/80 bg-card/90 px-4 backdrop-blur-xl sm:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open sidebar"
-              className="rounded-lg border border-zinc-200 p-2 text-zinc-600 transition hover:bg-zinc-50 lg:hidden"
+              className="rounded-xl border border-border p-2.5 text-primary transition hover:bg-sage md:hidden"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -123,22 +126,22 @@ export default function AdminClientLayout({
             </button>
 
             <div>
-              <p className="text-sm font-semibold">Admin Dashboard</p>
-              <p className="hidden text-xs text-zinc-400 sm:block">
+              <p className="text-sm font-bold text-foreground sm:text-base">Admin Dashboard</p>
+              <p className="hidden text-xs text-muted sm:block">
                 Administration panel
               </p>
             </div>
           </div>
 
-          <img
-            src={user.photoURL || avatarFallback}
-            alt="Profile"
-            referrerPolicy="no-referrer"
-            className="h-9 w-9 rounded-full border border-zinc-200 object-cover"
-          />
+          {user.photoURL ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.photoURL} alt="Profile" referrerPolicy="no-referrer" className="h-10 w-10 rounded-full border-2 border-card object-cover shadow-sm" />
+          ) : (
+            <span aria-label={displayName} className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-white ring-2 ring-soft-green">{initials || "A"}</span>
+          )}
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-12 lg:px-1">
+        <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10 lg:px-6">
           {children}
         </main>
       </div>

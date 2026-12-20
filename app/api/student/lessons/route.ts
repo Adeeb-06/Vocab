@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
       const progressStage = progress?.status === "IN_PROGRESS"
         && savedState && typeof savedState === "object" && !Array.isArray(savedState)
         && "stage" in savedState && Number.isInteger(savedState.stage)
-        ? Math.min(3, Math.max(0, Number(savedState.stage)))
+        ? Math.min(4, Math.max(0, Number(savedState.stage)))
         : null;
 
       if (!grouped.has(lesson.wordListId)) {
