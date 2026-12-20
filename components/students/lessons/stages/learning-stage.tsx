@@ -140,15 +140,30 @@ export default function LearningStage({ words, initialIndex, onProgress, onCompl
               {sense.examples.length > 0 && (
                 <section aria-label="Example sentences" className="mt-3 sm:mt-6">
                   <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-primary">In a sentence</p>
-                  <ol className="mt-1.5 grid gap-1.5 sm:gap-2">
-                    {sense.examples.map((item, offset) => (
-                      <li key={item.id} className="relative overflow-hidden rounded-lg bg-sage/65 px-2.5 py-2 pl-3 sm:rounded-2xl sm:p-3 sm:pl-4">
-                        <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-accent sm:inset-y-3" />
-                        <span className="text-[0.58rem] font-bold uppercase tracking-[0.1em] text-muted sm:text-[0.65rem] sm:tracking-[0.12em]">Example {offset + 1}</span>
-                        <p className="mt-0.5 text-[0.78rem] leading-[1.35rem] text-foreground sm:mt-1 sm:text-base sm:leading-7">{item.sentence}</p>
-                      </li>
-                    ))}
+                  <ol className="mt-1.5">
+                    <li key={sense.examples[0].id} className="relative overflow-hidden rounded-lg bg-sage/65 px-2.5 py-2 pl-3 sm:rounded-2xl sm:p-3 sm:pl-4">
+                      <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-accent sm:inset-y-3" />
+                      <span className="text-[0.58rem] font-bold uppercase tracking-[0.1em] text-muted sm:text-[0.65rem] sm:tracking-[0.12em]">Example 1</span>
+                      <p className="mt-0.5 text-[0.78rem] leading-[1.35rem] text-foreground sm:mt-1 sm:text-base sm:leading-7">{sense.examples[0].sentence}</p>
+                    </li>
                   </ol>
+                  {sense.examples.length > 1 && (
+                    <details className="group mt-1.5 rounded-lg border border-border bg-background/70 px-2.5 sm:rounded-xl sm:px-3">
+                      <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-[0.72rem] font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-10 sm:text-sm">
+                        <span>More examples <span className="font-normal text-muted">({sense.examples.length - 1})</span></span>
+                        <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
+                      </summary>
+                      <ol className="grid gap-1.5 pb-2 sm:gap-2 sm:pb-3">
+                        {sense.examples.slice(1).map((item, offset) => (
+                          <li key={item.id} className="relative overflow-hidden rounded-lg bg-sage/65 px-2.5 py-2 pl-3 sm:rounded-xl sm:p-3 sm:pl-4">
+                            <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-accent sm:inset-y-3" />
+                            <span className="text-[0.58rem] font-bold uppercase tracking-[0.1em] text-muted sm:text-[0.65rem] sm:tracking-[0.12em]">Example {offset + 2}</span>
+                            <p className="mt-0.5 text-[0.78rem] leading-[1.35rem] text-foreground sm:mt-1 sm:text-base sm:leading-7">{item.sentence}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
                 </section>
               )}
 
