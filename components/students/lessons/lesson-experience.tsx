@@ -392,40 +392,40 @@ export default function LessonExperience({ lessonId }: Props) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <header className="mb-6 sm:mb-8">
+      <header className="mb-3 sm:mb-8">
         <Link
           href="/dashboard/lessons"
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg pr-2 text-sm font-medium text-muted transition hover:text-primary"
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg pr-2 text-xs font-medium text-muted transition hover:text-primary sm:min-h-10 sm:gap-2 sm:text-sm"
         >
-          <FiArrowLeft aria-hidden="true" /> Back to lessons
+          <FiArrowLeft aria-hidden="true" /> Lessons
         </Link>
 
-        <section aria-label="Lesson progress" className="mt-2 rounded-3xl border border-border bg-card p-4 shadow-sm sm:p-6">
-          <div className="flex items-start justify-between gap-4">
+        <section aria-label="Lesson progress" className="mt-1 rounded-2xl border border-border bg-card p-2.5 shadow-sm sm:mt-2 sm:rounded-3xl sm:p-6">
+          <div className="flex items-start justify-between gap-2 sm:gap-4">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-sage px-2.5 py-1 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-primary">Lesson {String(lesson.lessonNumber).padStart(2, "0")}</span>
-                {stage < 2 && <span className="rounded-full bg-background px-2.5 py-1 text-xs font-medium text-muted">Batch {resumeState.batchIndex + 1} of {wordBatches.length}</span>}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+
+                {stage < 2 && <span className="rounded-full bg-background px-2 py-0.5 text-[0.65rem] font-medium text-muted sm:px-2.5 sm:py-1 sm:text-xs">Batch {resumeState.batchIndex + 1}/{wordBatches.length}</span>}
               </div>
-              <h1 className="mt-2 text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">{lesson.title}</h1>
-              <p className="mt-1 text-sm text-muted">{words.length} words <span className="px-1 text-border">·</span> {stages[stage]}</p>
+              <h1 className="mt-0.5 text-base font-bold leading-tight tracking-tight text-foreground sm:mt-2 sm:text-2xl">{lesson.title}</h1>
+              <p className="mt-0.5 text-[0.7rem] text-muted sm:mt-1 sm:text-sm">{words.length} words <span className="px-1 text-border">·</span> {stages[stage]}</p>
             </div>
-            <span className="shrink-0 rounded-xl bg-soft-green px-3 py-2 text-center text-xs font-bold text-primary"><span className="block text-base tabular-nums">{stage + 1}<span className="font-medium text-muted">/{stages.length}</span></span><span>step</span></span>
+            <span className="shrink-0 rounded-lg bg-soft-green px-2 py-1 text-center text-[0.62rem] font-bold text-primary sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs"><span className="tabular-nums">{stage + 1}<span className="font-medium text-muted">/{stages.length}</span></span><span className="ml-1 sm:ml-0 sm:block">step</span></span>
           </div>
 
-          <ol aria-label="Lesson stages" className="mt-5 grid grid-cols-5 gap-1.5 sm:gap-3">
+          <ol aria-label="Lesson stages" className="mt-2.5 grid grid-cols-5 gap-1 sm:mt-5 sm:gap-3">
             {stages.map((item, index) => {
               const isComplete = index < stage;
               const isCurrent = index === stage;
-              const shortLabels = ["Learn", "Practice", "Related", "Cloze", "Results"];
+              const shortLabels = ["Learning", "Practice", "Synonyms", "Cloze", "Results"];
               return (
                 <li key={item} aria-current={isCurrent ? "step" : undefined} className="min-w-0">
-                  <div className={`h-1.5 rounded-full ${index <= stage ? "bg-primary" : "bg-soft-green"}`} />
-                  <div className="mt-2 flex min-w-0 items-center gap-1 sm:gap-1.5">
-                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-bold ${isCurrent ? "bg-accent text-foreground" : isComplete ? "bg-soft-green text-primary" : "bg-background text-muted"}`}>
+                  <div className={`h-1 rounded-full sm:h-1.5 ${index <= stage ? "bg-primary" : "bg-soft-green"}`} />
+                  <div className="mt-1 min-w-0 sm:mt-2 sm:flex sm:items-center sm:gap-1.5">
+                    <span className={`mx-auto hidden h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-bold sm:mx-0 sm:flex ${isCurrent ? "bg-accent text-foreground" : isComplete ? "bg-soft-green text-primary" : "bg-background text-muted"}`}>
                       {isComplete ? <FiCheck className="h-3 w-3" aria-hidden="true" /> : index + 1}
                     </span>
-                    <span className={`truncate text-[0.7rem] font-semibold sm:text-xs ${isCurrent ? "text-primary" : "text-muted"}`}>
+                    <span className={`block truncate text-center text-[0.58rem] font-semibold leading-tight sm:text-left sm:text-xs ${isCurrent ? "text-primary" : "text-muted"}`}>
                       <span className="sm:hidden">{shortLabels[index]}</span><span className="hidden sm:inline">{item}</span>
                     </span>
                   </div>
