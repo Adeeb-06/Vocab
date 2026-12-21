@@ -17,21 +17,17 @@ export default function LessonsPage() {
     return <section className="mx-auto max-w-3xl rounded-3xl border border-error/20 bg-card p-6 text-center shadow-sm sm:p-10" role="alert"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-soft-orange text-error"><FiAlertCircle size={23} /></span><h2 className="mt-4 text-lg font-bold text-foreground">Couldn&apos;t load your lessons</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted">{error instanceof Error ? error.message : "Something went wrong. Please try again."}</p><button onClick={() => refetch()} disabled={isFetching} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-60"><FiRefreshCw className={isFetching ? "animate-spin" : ""} aria-hidden="true" /> Try again</button></section>;
   }
 
-  const programs = data?.wordLists ?? [];
-  const lessons = programs.flatMap((program) => program.lessons.map((lesson) => ({ lesson, programTitle: program.wordList.title })));
-  const lessonItems = lessons.map((item, index) => ({
-    ...item,
-    startsProgram: index === 0 || lessons[index - 1].programTitle !== item.programTitle,
-  }));
+  const collections = data?.collections ?? [];
+  const lessons = collections.flatMap((collection) => collection.lessons.map((lesson) => ({ lesson, programTitle: collection.title })));
   const completedLessons = lessons.filter(({ lesson }) => lesson.isCompleted).length;
   const totalLessons = lessons.length;
-  const totalWords = programs.reduce((total, program) => total + program.stats.totalWords, 0);
+  const totalWords = collections.reduce((total, collection) => total + collection.stats.totalWords, 0);
   const completion = totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0;
   const mostRecentCompleted = [...lessons].reverse().find(({ lesson }) => lesson.isCompleted);
   const spotlight = data?.continueLesson
     ? { ...data.continueLesson, isFallbackReview: false }
     : mostRecentCompleted
-      ? { wordListTitle: mostRecentCompleted.programTitle, lesson: mostRecentCompleted.lesson, isFallbackReview: true }
+      ? { collectionTitle: mostRecentCompleted.programTitle, lesson: mostRecentCompleted.lesson, isFallbackReview: true }
       : null;
 
   if (!totalLessons) {
@@ -47,11 +43,11 @@ export default function LessonsPage() {
 
       <LearningProgressHero completion={completion} completedLessons={completedLessons} totalLessons={totalLessons} totalWords={totalWords} />
 
-      {spotlight && <ContinueLearningCard lesson={spotlight.lesson} programTitle={spotlight.wordListTitle} isFallbackReview={spotlight.isFallbackReview} />}
+      {spotlight && <ContinueLearningCard lesson={spotlight.lesson} programTitle={spotlight.collectionTitle} isFallbackReview={spotlight.isFallbackReview} />}
 
       <section aria-labelledby="lesson-path-heading" className="pt-1 sm:pt-2">
         <div className="mb-3 flex items-end justify-between gap-4 px-1 sm:mb-4"><div><p className="text-[0.68rem] font-bold uppercase tracking-[0.14em] text-primary">One step at a time</p><h2 id="lesson-path-heading" className="mt-1 text-lg font-bold text-foreground sm:text-xl">Your learning path</h2></div><span className="text-xs font-medium text-muted">{completedLessons} of {totalLessons} complete</span></div>
-        <LessonList lessons={lessonItems} />
+        <LessonList collections={collections} />
       </section>
     </div>
   );

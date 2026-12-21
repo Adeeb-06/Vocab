@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -17,7 +16,6 @@ enum LessonStatus {
   DRAFT
   PUBLISHED
 }
-
 
 enum LessonProgressStatus {
   NOT_STARTED
@@ -41,27 +39,27 @@ enum ClozePattern {
 }
 
 model User {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  firebaseUid String   @unique
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  firebaseUid String  @unique
   name        String
-  email       String   @unique
+  email       String  @unique
   image       String?
 
-  todayLearningMinutes Float  @default(0)
+  todayLearningMinutes Float   @default(0)
   todayLearningDate    String?
 
-  role        UserRole @default(user)
+  role UserRole @default(user)
 
   // Learning relations
 
-  lessonProgress UserLessonProgress[]
-  wordProgress   UserWordProgress[]
-  activeRecallSession UserActiveRecallSession?
+  lessonProgress          UserLessonProgress[]
+  wordProgress            UserWordProgress[]
+  activeRecallSession     UserActiveRecallSession?
   dailyLearningActivities UserDailyLearningActivity[]
-   answerAttempts UserAnswerAttempt[]
+  answerAttempts          UserAnswerAttempt[]
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("users")
 }
@@ -81,12 +79,12 @@ model UserDailyLearningActivity {
 }
 
 model Word {
-  id         String  @id @default(auto()) @map("_id") @db.ObjectId
-  word       String  @unique
+  id   String @id @default(auto()) @map("_id") @db.ObjectId
+  word String @unique
 
   // Pronunciation
-  ipa        String?
-  audioUrl   String?
+  ipa      String?
+  audioUrl String?
 
   // Word metadata
   difficulty Int?
@@ -97,11 +95,11 @@ model Word {
   isActive   Boolean @default(true)
 
   // Relations
-  senses       WordSense[]
-  listItems    WordListItem[]
-  clozes       WordCloze[]
-  userProgress UserWordProgress[]
-   answerAttempts UserAnswerAttempt[]
+  senses         WordSense[]
+  listItems      WordListItem[]
+  clozes         WordCloze[]
+  userProgress   UserWordProgress[]
+  answerAttempts UserAnswerAttempt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -110,8 +108,8 @@ model Word {
 }
 
 model WordSense {
-  id           String @id @default(auto()) @map("_id") @db.ObjectId
-  wordId       String @db.ObjectId
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  wordId String @db.ObjectId
 
   // Meaning
   partOfSpeech String
@@ -124,7 +122,7 @@ model WordSense {
   collocations String[] @default([])
 
   // Relations
-  word     Word         @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  word     Word          @relation(fields: [wordId], references: [id], onDelete: Cascade)
   examples WordExample[]
   clozes   WordCloze[]
 
@@ -135,8 +133,8 @@ model WordSense {
 }
 
 model WordExample {
-  id       String @id @default(auto()) @map("_id") @db.ObjectId
-  senseId  String @db.ObjectId
+  id      String @id @default(auto()) @map("_id") @db.ObjectId
+  senseId String @db.ObjectId
 
   sentence String
 
@@ -155,35 +153,63 @@ model WordList {
   slug        String  @unique
   description String?
 
-  items    WordListItem[]
-  lessons  Lesson[]
-
+  items   WordListItem[]
+  lessons Lesson[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
+model Program {
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String?
+
+  lessons ProgramLesson[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("programs")
+}
+
+model ProgramLesson {
+  id        String @id @default(auto()) @map("_id") @db.ObjectId
+  programId String @db.ObjectId
+  lessonId  String @unique @db.ObjectId
+  order     Int
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+  lesson  Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([programId, order])
+  @@index([programId])
+  @@map("program_lessons")
+}
+
 model Lesson {
-  id           String       @id @default(auto()) @map("_id") @db.ObjectId
-  wordListId   String       @db.ObjectId
+  id         String @id @default(auto()) @map("_id") @db.ObjectId
+  wordListId String @db.ObjectId
 
   lessonNumber Int
   title        String
   description  String?
 
-  status       LessonStatus @default(DRAFT)
-  releaseAt    DateTime?
+  status    LessonStatus @default(DRAFT)
 
-  wordList WordList             @relation(fields: [wordListId], references: [id], onDelete: Cascade)
-  items    WordListItem[]
-  progress UserLessonProgress[]
+  wordList          WordList             @relation(fields: [wordListId], references: [id], onDelete: Cascade)
+  items             WordListItem[]
+  progress          UserLessonProgress[]
+  programMembership ProgramLesson?
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-   answerAttempts UserAnswerAttempt[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  answerAttempts UserAnswerAttempt[]
 
   @@unique([wordListId, lessonNumber])
-  @@index([wordListId, status, releaseAt])
+  @@index([wordListId, status])
 }
 
 model WordListItem {
@@ -213,12 +239,11 @@ model WordListItem {
   @@index([lessonId])
 }
 
-
 model UserLessonProgress {
-  id        String               @id @default(auto()) @map("_id") @db.ObjectId
-  userId    String               @db.ObjectId
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @db.ObjectId
 
-  lessonId  String               @db.ObjectId
+  lessonId String @db.ObjectId
 
   status      LessonProgressStatus @default(NOT_STARTED)
   score       Float?
@@ -226,19 +251,18 @@ model UserLessonProgress {
   startedAt   DateTime?
   completedAt DateTime?
 
-  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lesson  Lesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([userId, lessonId])
-
 }
 
 model UserActiveRecallSession {
-  id             String            @id @default(auto()) @map("_id") @db.ObjectId
-  userId         String            @unique @db.ObjectId
+  id             String             @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String             @unique @db.ObjectId
   dateKey        String
   status         ActiveRecallStatus @default(NOT_STARTED)
   wordIds        String[]           @default([])
@@ -246,8 +270,8 @@ model UserActiveRecallSession {
   sessionState   Json?
   startedAt      DateTime?
   completedAt    DateTime?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -255,13 +279,12 @@ model UserActiveRecallSession {
   @@map("user_active_recall_sessions")
 }
 
-
 model UserAnswerAttempt {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId       String   @db.ObjectId
-  lessonId     String   @db.ObjectId
-  wordId       String   @db.ObjectId
-  clozeId      String?  @db.ObjectId
+  id       String  @id @default(auto()) @map("_id") @db.ObjectId
+  userId   String  @db.ObjectId
+  lessonId String  @db.ObjectId
+  wordId   String  @db.ObjectId
+  clozeId  String? @db.ObjectId
 
   questionType String
   answerText   String
@@ -279,16 +302,16 @@ model UserAnswerAttempt {
   @@map("user_answer_attempts")
 }
 
-  model UserWordProgress {
-  id      String @id @default(auto()) @map("_id") @db.ObjectId
-  userId  String @db.ObjectId
-  wordId  String @db.ObjectId
+model UserWordProgress {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @db.ObjectId
+  wordId String @db.ObjectId
 
-  box            Int      @default(1)
+  box            Int       @default(1)
   nextReviewAt   DateTime
-  introducedAt   DateTime @default(now())
+  introducedAt   DateTime  @default(now())
   lastReviewedAt DateTime?
-  lapses         Int      @default(0)
+  lapses         Int       @default(0)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
@@ -300,7 +323,6 @@ model UserAnswerAttempt {
   @@index([userId, nextReviewAt])
   @@index([wordId])
 }
-
 
 model WordCloze {
   id String @id @default(auto()) @map("_id") @db.ObjectId
@@ -318,7 +340,7 @@ model WordCloze {
   pattern         ClozePattern
   prompt          String
   answerText      String
-  acceptedAnswers String[] @default([])
+  acceptedAnswers String[]     @default([])
 
   // Pattern-specific configuration
   config Json?
@@ -328,9 +350,9 @@ model WordCloze {
   difficultyLevel Int     @default(1)
 
   // Content management
-  isVerified Boolean @default(false)
-  isActive   Boolean @default(true)
-   answerAttempts UserAnswerAttempt[]
+  isVerified     Boolean             @default(false)
+  isActive       Boolean             @default(true)
+  answerAttempts UserAnswerAttempt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -341,5 +363,3 @@ model WordCloze {
   @@index([pattern, isActive, isVerified])
   @@index([senseId, pattern])
 }
-
-

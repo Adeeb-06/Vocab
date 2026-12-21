@@ -13,7 +13,7 @@ export default function LessonCard({ lesson, programTitle, index, showProgramLab
   const completed = lesson.isCompleted;
   const unlocked = lesson.isUnlocked;
   const current = lesson.isCurrent && unlocked;
-  const stageLabels = ["Learning", "Practice", "Cloze", "Results"];
+  const stageLabels = ["Learning", "Practice", "Synonyms", "Cloze", "Results"];
   const currentStage = Math.min(stageLabels.length - 1, Math.max(0, lesson.progressStage ?? 0));
   const actionLabel = completed ? "Review Lesson" : lesson.status === "IN_PROGRESS" ? "Continue Learning" : "Start Lesson";
 
@@ -34,7 +34,7 @@ export default function LessonCard({ lesson, programTitle, index, showProgramLab
               {!unlocked && <span className="inline-flex items-center gap-1 rounded-full bg-background px-2 py-0.5 text-[0.65rem] font-semibold text-muted"><FiLock className="h-3 w-3" />Up next</span>}
             </div>
             <p className="mt-1 line-clamp-1 text-xs leading-5 text-muted sm:text-sm">{lesson.wordCount} words{lesson.description ? ` · ${lesson.description}` : ""}</p>
-            {lesson.status === "IN_PROGRESS" && <div className="mt-2.5 max-w-xs" aria-label={`Current stage: ${stageLabels[currentStage]}, stage ${currentStage + 1} of ${stageLabels.length}`}><div className="mb-1 flex items-center justify-between text-[0.68rem]"><span className="font-semibold text-primary">{stageLabels[currentStage]}</span><span className="text-muted">Stage {currentStage + 1} of {stageLabels.length}</span></div><div className="grid grid-cols-4 gap-1" aria-hidden="true">{stageLabels.map((stage, step) => <span key={stage} className={`h-1 rounded-full ${step <= currentStage ? "bg-primary" : "bg-soft-green"}`} />)}</div></div>}
+            {lesson.status === "IN_PROGRESS" && <div className="mt-2.5 max-w-xs" aria-label={`Current stage: ${stageLabels[currentStage]}, stage ${currentStage + 1} of ${stageLabels.length}`}><div className="mb-1 flex items-center justify-between gap-2 text-[0.68rem]"><span className="truncate font-semibold text-primary">{stageLabels[currentStage]}</span><span className="shrink-0 text-muted">Stage {currentStage + 1} of {stageLabels.length}</span></div><div className="grid grid-cols-5 gap-1" aria-hidden="true">{stageLabels.map((stage, step) => <span key={stage} className={`h-1 rounded-full ${step <= currentStage ? "bg-primary" : "bg-soft-green"}`} />)}</div></div>}
             {completed && lesson.score !== null && <p className="mt-1.5 text-xs font-semibold text-primary">Your score · {Math.round(lesson.score)}%</p>}
             {!unlocked && <p className="mt-1.5 text-xs text-muted">Complete the lesson before this one to unlock it.</p>}
           </div>

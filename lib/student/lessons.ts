@@ -14,13 +14,11 @@ export interface StudentLesson {
   isCurrent: boolean;
 }
 
-export interface StudentWordList {
-  wordList: {
-    id: string;
-    title: string;
-    slug: string;
-    description: string | null;
-  };
+export interface StudentLessonCollection {
+  id: string;
+  title: string;
+  description: string | null;
+  kind: "PROGRAM" | "WORD_LIST";
   stats: {
     totalLessons: number;
     completedLessons: number;
@@ -32,9 +30,9 @@ export interface StudentWordList {
 }
 
 export interface StudentLessonsResponse {
-  wordLists: StudentWordList[];
+  collections: StudentLessonCollection[];
   continueLesson: {
-    wordListTitle: string;
+    collectionTitle: string;
     lesson: StudentLesson;
   } | null;
 }

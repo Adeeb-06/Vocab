@@ -6,10 +6,7 @@ import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 
 import { auth } from "@/lib/firebase";
 import DashboardSidebar from "@/components/dashbaord/dashboard-sidebar";
-import { FiBookOpen, FiCheckSquare, FiGrid, FiLayers, FiList } from "react-icons/fi";
-import { LiaWordpressSimple } from "react-icons/lia";
-import { PiExamFill } from "react-icons/pi";
-import { ListChecks } from "lucide-react";
+import { FiBookOpen, FiCheckSquare, FiGrid, FiLayers, FiList, FiTarget } from "react-icons/fi";
 
 export default function AdminClientLayout({
   children,
@@ -92,6 +89,11 @@ export default function AdminClientLayout({
     label: "Lessons",
     href: "/admin/dashboard/lesson",
     icon: FiBookOpen,
+  },
+  {
+    label: "Programs",
+    href: "/admin/dashboard/programs",
+    icon: FiTarget,
   },
 ];
 

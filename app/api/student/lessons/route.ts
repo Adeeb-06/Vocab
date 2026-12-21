@@ -2,85 +2,81 @@ import { NextRequest, NextResponse, connection } from "next/server";
 import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-type LessonProgressRow = {
-  id: string;
-  title: string;
-  description: string | null;
-  lessonNumber: number;
-  wordCount: number;
-  status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
-  score: number | null;
-  progressStage: number | null;
-  startedAt: Date | null;
-  completedAt: Date | null;
-  isCompleted: boolean;
-  isUnlocked: boolean;
-  isCurrent: boolean;
-};
-
 export async function GET(request: NextRequest) {
   await connection();
   const auth = await requireApiRole(request, "user");
-
   if (!auth.ok) return auth.response;
 
   try {
     const lessons = await prisma.lesson.findMany({
-      orderBy: [
-        { wordListId: "asc" },
-        { lessonNumber: "asc" },
-      ],
+      where: {
+        status: "PUBLISHED",
+      },
+      orderBy: [{ wordListId: "asc" }, { lessonNumber: "asc" }],
       select: {
         id: true,
         wordListId: true,
         title: true,
         description: true,
         lessonNumber: true,
-
-        wordList: {
+        wordList: { select: { id: true, title: true, slug: true, description: true, createdAt: true } },
+        programMembership: {
           select: {
-            id: true,
-            title: true,
-            slug: true,
-            description: true,
+            order: true,
+            program: { select: { id: true, title: true, description: true, createdAt: true } },
           },
         },
-
-        _count: {
-          select: {
-            items: true,
-          },
-        },
-
+        _count: { select: { items: true } },
         progress: {
-          where: {
-            userId: auth.user.id,
-          },
-          select: {
-            status: true,
-            score: true,
-            lessonState: true,
-            startedAt: true,
-            completedAt: true,
-          },
+          where: { userId: auth.user.id },
+          select: { status: true, score: true, lessonState: true, startedAt: true, completedAt: true },
         },
       },
     });
 
-    const grouped = new Map<
-      string,
-      {
-        wordList: {
-          id: string;
-          title: string;
-          slug: string;
-          description: string | null;
-        };
-        lessons: LessonProgressRow[];
-      }
-    >();
+    type LessonItem = {
+      id: string;
+      title: string;
+      description: string | null;
+      lessonNumber: number;
+      wordCount: number;
+      status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+      score: number | null;
+      progressStage: number | null;
+      startedAt: Date | null;
+      completedAt: Date | null;
+      isCompleted: boolean;
+      isUnlocked: boolean;
+      isCurrent: boolean;
+      sequence: number;
+    };
+    type Collection = {
+      id: string;
+      title: string;
+      description: string | null;
+      kind: "PROGRAM" | "WORD_LIST";
+      createdAt: Date;
+      lessons: LessonItem[];
+    };
 
+    const collectionsById = new Map<string, Collection>();
+    const wordListPreviousStatus = new Map<string, "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED">();
     for (const lesson of lessons) {
+      const membership = lesson.programMembership;
+      const kind = membership ? "PROGRAM" : "WORD_LIST";
+      const id = membership?.program.id ?? lesson.wordList.id;
+      const collectionKey = `${kind}:${id}`;
+      if (!collectionsById.has(collectionKey)) {
+        collectionsById.set(collectionKey, {
+          id,
+          title: membership?.program.title ?? lesson.wordList.title,
+          description: membership?.program.description ?? lesson.wordList.description,
+          kind,
+          createdAt: membership?.program.createdAt ?? lesson.wordList.createdAt,
+          lessons: [],
+        });
+      }
+
       const progress = lesson.progress[0] ?? null;
       const savedState = progress?.lessonState;
       const progressStage = progress?.status === "IN_PROGRESS"
@@ -89,88 +85,62 @@ export async function GET(request: NextRequest) {
         ? Math.min(4, Math.max(0, Number(savedState.stage)))
         : null;
 
-      if (!grouped.has(lesson.wordListId)) {
-        grouped.set(lesson.wordListId, {
-          wordList: lesson.wordList,
-          lessons: [],
-        });
-      }
+      const lessonStatus = progress?.status ?? "NOT_STARTED";
+      const isUnlocked = membership
+        ? false
+        : !wordListPreviousStatus.has(lesson.wordListId) || wordListPreviousStatus.get(lesson.wordListId) === "COMPLETED";
 
-      grouped.get(lesson.wordListId)!.lessons.push({
+      collectionsById.get(collectionKey)!.lessons.push({
         id: lesson.id,
         title: lesson.title,
         description: lesson.description,
-        lessonNumber: lesson.lessonNumber,
+        lessonNumber: membership?.order ?? lesson.lessonNumber,
         wordCount: lesson._count.items,
-        status: progress?.status ?? "NOT_STARTED",
+        status: lessonStatus,
         score: progress?.score ?? null,
         progressStage,
         startedAt: progress?.startedAt ?? null,
         completedAt: progress?.completedAt ?? null,
         isCompleted: progress?.status === "COMPLETED",
-        isUnlocked: false,
-        isCurrent: false,
+        isUnlocked,
+        isCurrent: isUnlocked && lessonStatus !== "COMPLETED",
+        sequence: membership?.order ?? lesson.lessonNumber,
       });
+      wordListPreviousStatus.set(lesson.wordListId, lessonStatus);
     }
 
-    const wordLists = Array.from(grouped.values()).map((group) => {
-      const formattedLessons = group.lessons;
-
-      formattedLessons.forEach((lesson, index) => {
-        const previousLesson = formattedLessons[index - 1];
-
-        lesson.isUnlocked =
-          index === 0 || previousLesson?.isCompleted === true;
-
-        lesson.isCurrent =
-          lesson.isUnlocked && !lesson.isCompleted;
+    const collections = [...collectionsById.values()]
+      .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime() || left.title.localeCompare(right.title))
+      .map((collection) => {
+        collection.lessons.sort((left, right) => left.sequence - right.sequence);
+        collection.lessons.forEach((lesson, index) => {
+          if (collection.kind === "PROGRAM") {
+            lesson.isUnlocked = index === 0 || collection.lessons[index - 1]?.isCompleted === true;
+            lesson.isCurrent = lesson.isUnlocked && !lesson.isCompleted;
+          }
+        });
+        const completedLessons = collection.lessons.filter((lesson) => lesson.isCompleted).length;
+        const totalLessons = collection.lessons.length;
+        const totalWords = collection.lessons.reduce((total, lesson) => total + lesson.wordCount, 0);
+        return {
+          ...collection,
+          stats: {
+            totalLessons,
+            completedLessons,
+            totalWords,
+            completionPercentage: totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0,
+          },
+          currentLesson: collection.lessons.find((lesson) => lesson.isCurrent) ?? null,
+        };
       });
 
-      const completedLessons = formattedLessons.filter(
-        (lesson) => lesson.isCompleted
-      ).length;
+    const continueLesson = collections
+      .map((collection) => ({ collectionTitle: collection.title, lesson: collection.currentLesson }))
+      .find((collection) => collection.lesson !== null) ?? null;
 
-      const totalLessons = formattedLessons.length;
-
-      const totalWords = formattedLessons.reduce(
-        (total, lesson) => total + lesson.wordCount,
-        0
-      );
-
-      return {
-        wordList: group.wordList,
-        stats: {
-          totalLessons,
-          completedLessons,
-          totalWords,
-          completionPercentage: totalLessons
-            ? Math.round((completedLessons / totalLessons) * 100)
-            : 0,
-        },
-        currentLesson:
-          formattedLessons.find((lesson) => lesson.isCurrent) ?? null,
-        lessons: formattedLessons,
-      };
-    });
-
-    const continueLesson =
-      wordLists
-        .map((group) => ({
-          wordListTitle: group.wordList.title,
-          lesson: group.currentLesson,
-        }))
-        .find((group) => group.lesson !== null) ?? null;
-
-    return NextResponse.json({
-      wordLists,
-      continueLesson,
-    });
+    return NextResponse.json({ collections, continueLesson });
   } catch (error) {
     console.error("GET STUDENT LESSONS ERROR:", error);
-
-    return NextResponse.json(
-      { error: "Failed to fetch lessons." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to fetch lessons." }, { status: 500 });
   }
 }

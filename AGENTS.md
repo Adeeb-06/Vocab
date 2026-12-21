@@ -60,6 +60,7 @@ The app uses real user and curriculum data. Keep progress, unlocking, scheduling
 | `components/students/lessons/` | Lesson experience and its learning, practice, related-word, cloze, and results stages |
 | `components/students/active-recall/` | Daily review session UI |
 | `components/admin/` | Admin content creation and editing UI |
+| `components/admin/programs/` | Program creation and ordered lesson selection |
 | `components/dashbaord/` | Shared dashboard navigation/sidebar (directory spelling is historical) |
 | `lib/student/` | Student API clients, typed data, lesson state, scheduling, and Dhaka date helpers |
 | `lib/admin/` | Admin API clients and types |
@@ -88,6 +89,7 @@ The student layout in `app/dashboard/layout.tsx` calls `requirePageRole("user")`
 - `/admin/dashboard/words` — vocabulary management.
 - `/admin/dashboard/word-lists` and `/admin/dashboard/word-lists/create` — list management.
 - `/admin/dashboard/lesson` and `/admin/dashboard/lesson/create` — lesson management.
+- `/admin/dashboard/programs` — create and edit learning programs from published lessons.
 - `/admin/dashboard/lessons` — lesson overview.
 - `/admin/dashboard/clozes` — cloze management.
 
@@ -107,7 +109,8 @@ The main models in `prisma/schema.prisma` are:
 
 - `User`: Firebase identity, role, lesson/word progress relations, and active-recall session relation.
 - `Word`, `WordSense`, `WordExample`, `WordCloze`: vocabulary, meanings/translations, synonyms/antonyms/collocations, example sentences, and cloze content.
-- `WordList`, `WordListItem`, `Lesson`: curriculum and lesson ordering.
+- `WordList`, `WordListItem`, `Lesson`: source curriculum and legacy lesson ordering.
+- `Program`, `ProgramLesson`: ordered student-facing lesson groups; a lesson can belong to only one program.
 - `UserLessonProgress`: per-user lesson status, score, saved `lessonState`, and timestamps.
 - `UserWordProgress`, `UserAnswerAttempt`, `UserActiveRecallSession`: learning/review outcomes and session progress.
 - `UserDailyLearningActivity`: per-user daily learning seconds, keyed by Dhaka calendar date; unique on `[userId, dateKey]`.
@@ -130,7 +133,7 @@ MongoDB IDs use Prisma `ObjectId` fields. Relations and indexes are declared in 
 
 Practice is batched: after a batch, a student can return to stage 0 for the next batch; related-word and cloze stages follow the full lesson. Persisted `lessonState` is JSON and includes stage-specific answers/indexes and version fields. Preserve or deliberately migrate those fields when changing the sequence or question behavior. Completion is handled server-side by `/api/student/lessons/[lessonId]/complete`.
 
-Lesson access and sequential unlocking are enforced by the student lesson APIs and `lib/student/lesson-access.ts`. A completed preceding lesson unlocks the next lesson in its word list. Do not rely only on hidden/disabled buttons for this rule.
+Lesson access and sequential unlocking are enforced by the student lesson APIs and `lib/student/lesson-access.ts`. Program lessons unlock in `ProgramLesson.order`; lessons not assigned to a program retain word-list order. Completed lessons remain reviewable if a program is reordered. Do not rely only on hidden/disabled buttons for this rule.
 
 ### Active recall
 

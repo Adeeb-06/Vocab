@@ -9,7 +9,7 @@ interface ContinueLearningCardProps {
 }
 
 export default function ContinueLearningCard({ lesson, programTitle, isFallbackReview = false }: ContinueLearningCardProps) {
-  const stageLabels = ["Learning", "Practice", "Cloze", "Results"];
+  const stageLabels = ["Learning", "Practice", "Synonyms", "Cloze", "Results"];
   const currentStage = Math.min(stageLabels.length - 1, Math.max(0, lesson.progressStage ?? 0));
   const inProgress = lesson.status === "IN_PROGRESS";
   const completed = lesson.isCompleted;
