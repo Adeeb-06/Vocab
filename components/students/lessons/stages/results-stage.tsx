@@ -78,7 +78,7 @@ export default function ResultsStage({
         <section className="rounded-3xl border border-border bg-card p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3"><h2 className="font-bold text-foreground">Words to review</h2><span className="rounded-full bg-soft-orange px-2.5 py-1 text-xs font-bold text-primary">{reviewWords.length}</span></div>
           <p className="mt-1 text-sm leading-5 text-muted">Words that needed a second look during practice.</p>
-          {reviewWords.length ? <ul className="mt-4 flex flex-wrap gap-2">{reviewWords.map((word, index) => <li key={`${word}-${index}`} className="rounded-full bg-soft-orange/60 px-3 py-1.5 text-sm font-semibold text-foreground">{word}</li>)}</ul> : <p className="mt-4 rounded-xl bg-sage/60 px-3 py-3 text-sm leading-5 text-primary">No words were missed in practice. Strong recall!</p>}
+          {reviewWords.length ? <ul className="mt-4 flex flex-wrap gap-2">{reviewWords.map((word, index) => <li key={`${word}-${index}`} className="rounded-full border border-error/20 bg-error/10 px-3 py-1.5 text-sm font-semibold text-error">{word}</li>)}</ul> : <p className="mt-4 rounded-xl bg-sage/60 px-3 py-3 text-sm leading-5 text-primary">No words were missed in practice. Strong recall!</p>}
         </section>
 
         <section className="rounded-3xl border border-border bg-card p-5 sm:p-6">

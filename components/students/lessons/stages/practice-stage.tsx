@@ -52,6 +52,7 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
   const sense = word.senses[0];
   const inRetry = index >= firstPassCount;
   function checkAnswer() {
+    if (!options.some((option) => option.word === answer)) return;
     const isCorrect = answer.trim().toLocaleLowerCase() === word.word.trim().toLocaleLowerCase();
     setFeedback(isCorrect);
     onProgress({ practiceFeedback: isCorrect });
@@ -102,10 +103,6 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
 
   return (
     <div className="mx-auto w-full max-w-2xl pb-2">
-      <div className="mb-4 sm:mb-6">
-        <div className="flex items-end justify-between gap-3"><div><h2 className="text-lg font-bold tracking-tight text-foreground sm:text-2xl">Find the word that fits</h2><p className="mt-1 text-sm text-muted">Choose from the word bank or type your answer.</p></div><span className="shrink-0 rounded-full border border-border bg-card px-2.5 py-1 text-[0.68rem] font-semibold text-muted">{inRetry ? "Review" : "First pass"}</span></div>
-      </div>
-
       <section className="overflow-hidden rounded-[1.35rem] border border-border bg-card shadow-[0_12px_40px_-28px_var(--primary)] sm:rounded-[1.6rem]">
         <div className="border-b border-border bg-sage/50 px-5 py-5 sm:px-8 sm:py-7">
           <div className="flex flex-wrap items-center gap-2">
@@ -117,7 +114,7 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
         </div>
 
         <div className="p-5 sm:p-8">
-          <div className="flex items-baseline justify-between gap-3"><h3 className="text-sm font-bold text-foreground">Choose a word</h3><span className="text-xs text-muted">{options.length} options</span></div>
+          <div className="flex items-baseline justify-between gap-3"><h2 className="text-sm font-bold text-foreground">Choose the matching word</h2><span className="text-xs text-muted">{inRetry ? "Review round" : "First pass"}</span></div>
           <div className="mt-3 grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:max-h-64 sm:grid-cols-3 sm:gap-2.5">
             {options.map((option) => {
               const selected = answer === option.word;
@@ -125,15 +122,11 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
             })}
           </div>
 
-          <div className="my-5 flex items-center gap-3 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-muted"><span className="h-px flex-1 bg-border" />or type it<span className="h-px flex-1 bg-border" /></div>
-          <label htmlFor="practice-answer" className="mb-2 block text-sm font-semibold text-foreground">Your answer</label>
-          <input id="practice-answer" value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ practiceAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && feedback === null && answer.trim()) checkAnswer(); }} disabled={feedback !== null} placeholder="Type the matching word" autoComplete="off" className="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-base text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-background" />
-
-          {feedback !== null && <div role="status" aria-live="polite" className={`mt-4 flex items-start gap-3 rounded-xl p-4 text-sm ${feedback ? "bg-soft-green text-primary" : "bg-soft-orange text-foreground"}`}><span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${feedback ? "bg-primary text-white" : "bg-accent text-foreground"}`}>{feedback ? <FiCheck className="h-4 w-4" /> : <FiX className="h-4 w-4" />}</span><div><p className="font-bold">{feedback ? "That’s right." : "Not quite — keep practicing."}</p>{!feedback && <p className="mt-1 text-muted">The answer is <strong className="font-bold text-foreground">{word.word}</strong>.</p>}</div></div>}
+          {feedback === false && <div role="status" aria-live="polite" className="mt-4 flex items-start gap-3 rounded-xl border border-error/20 bg-error/10 p-3 text-sm text-error"><FiX className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><p>Not quite. The answer is <strong>{word.word}</strong>.</p></div>}
         </div>
       </section>
 
-      {feedback === null ? <button type="button" disabled={!answer.trim()} onClick={checkAnswer} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm shadow-primary/10 transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45 sm:mt-5">Check answer<FiCheck className="h-4 w-4" aria-hidden="true" /></button> : <button type="button" onClick={nextQuestion} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mt-5">{index === questions.length - 1 ? "Finish practice" : "Next question"}<FiArrowRight className="h-4 w-4" aria-hidden="true" /></button>}
+      {feedback === null ? <button type="button" disabled={!options.some((option) => option.word === answer)} onClick={checkAnswer} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm shadow-primary/10 transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45 sm:mt-4">Check answer<FiCheck className="h-4 w-4" aria-hidden="true" /></button> : <button type="button" onClick={nextQuestion} className={`mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mt-4 ${feedback ? "animate-answer-correct border-primary bg-primary text-white hover:bg-primary/90" : "border-error/25 bg-error/10 text-error hover:bg-error/15"}`}>{feedback ? "Correct · Next question" : index === questions.length - 1 ? "Finish practice" : "Next question"}<FiArrowRight className="h-4 w-4" aria-hidden="true" /></button>}
     </div>
   );
 }

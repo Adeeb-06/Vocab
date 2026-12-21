@@ -113,11 +113,12 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
     setResult(answerResult);
     setShowWordList(false);
     onProgress({ clozeAnswer: submittedAnswer, clozeResult: answerResult });
+    void nextQuestion(answerResult);
   }
 
-  async function nextQuestion() {
-    if (!result) return;
-    const completedAnswers = [...answers, result];
+  async function nextQuestion(answerToSave: AnswerResult | null = result) {
+    if (!answerToSave) return;
+    const completedAnswers = [...answers, answerToSave];
 
     if (index === questions.length - 1) {
       setSubmitting(true);
@@ -205,7 +206,7 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
           <h2 className="font-bold text-foreground">Answer review</h2>
           <div className="mt-4 space-y-2.5">
             {answers.map((item, itemIndex) => (
-              <div key={item.id} className={`rounded-xl p-4 text-sm ${item.isCorrect ? "bg-soft-green/60" : "bg-soft-orange/55"}`}>
+              <div key={item.id} style={item.isCorrect ? { animationDelay: `${Math.min(itemIndex, 5) * 55}ms` } : undefined} className={`rounded-xl border p-4 text-sm ${item.isCorrect ? "animate-answer-correct border-primary/15 bg-soft-green/60" : "border-error/20 bg-error/10"}`}>
                 <p className="font-semibold leading-6 text-foreground">{itemIndex + 1}. {displayPrompt(item.prompt)}</p>
                 <p className="mt-2 text-muted">Your answer: <span className="font-semibold text-foreground">{item.answer}</span></p>
                 {!item.isCorrect && <p className="mt-1 text-muted">Correct answer: <span className="font-semibold text-primary">{item.correctAnswer}</span></p>}
@@ -268,12 +269,11 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
               ) : (
                 <div className="mt-5"><label htmlFor="cloze-answer" className="mb-2 block text-sm font-semibold text-foreground">Your answer</label><input id="cloze-answer" value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ clozeAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && result === null && answer.trim() && !submitting && !restarting) saveAnswer(); }} disabled={result !== null || submitting || restarting} placeholder="Type the missing word" autoComplete="off" className="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-base text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-background" /></div>
               )}
-              {result && <p role="status" className="mt-4 rounded-xl bg-soft-green/65 px-4 py-3 text-sm leading-6 text-primary">Answer saved. You&apos;ll see the result after all questions are checked.</p>}
-              {error && <p role="alert" className="mt-4 rounded-xl bg-soft-orange/60 px-4 py-3 text-sm leading-6 text-error">{error}</p>}
+              {error && <p role="alert" className="mt-4 rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm leading-6 text-error">{error}</p>}
             </div>
           </section>
 
-          {result ? <button type="button" onClick={nextQuestion} disabled={submitting || restarting} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60 sm:mt-4">{submitting ? "Checking all answers..." : index === questions.length - 1 ? "Submit all answers" : "Next question"}<FiArrowRight aria-hidden="true" /></button> : <button type="button" onClick={saveAnswer} disabled={!answer.trim() || submitting || restarting} className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:mt-4">Save answer<FiCheckCircle className="h-4 w-4" aria-hidden="true" /></button>}
+          <button type="button" onClick={() => result ? void nextQuestion() : saveAnswer()} disabled={(!answer.trim() && !result) || submitting || restarting} aria-live="polite" className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:mt-4">{submitting ? "Checking all answers..." : result ? error ? "Retry submission" : "Saving your answer..." : index === questions.length - 1 ? "Save & submit answers" : "Save & next question"}<FiArrowRight aria-hidden="true" /></button>
         </div>
 
         {!hasChoices && <aside className="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-label="Lesson word list">
