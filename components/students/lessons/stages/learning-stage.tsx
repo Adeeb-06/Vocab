@@ -10,15 +10,21 @@ interface Props {
   initialIndex: number;
   onProgress: (index: number) => void;
   onComplete: () => void;
+  onStepProgress?: (progress: { current: number; total: number; context?: string }) => void;
 }
 
-export default function LearningStage({ words, initialIndex, onProgress, onComplete }: Props) {
+export default function LearningStage({ words, initialIndex, onProgress, onComplete, onStepProgress }: Props) {
   const [index, setIndex] = useState(() =>
     words.length ? Math.min(Math.max(initialIndex, 0), words.length - 1) : 0
   );
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const groupNumber = Math.floor(index / 5) + 1;
+  useEffect(() => {
+    onStepProgress?.({ current: index + 1, total: words.length, context: "Word" });
+  }, [index, onStepProgress, words.length]);
 
   useEffect(() => () => {
     audioRef.current?.pause();
@@ -38,9 +44,7 @@ export default function LearningStage({ words, initialIndex, onProgress, onCompl
 
   const word = words[index];
   const sense = word.senses[0];
-  const groupNumber = Math.floor(index / 5) + 1;
   const groupEnd = Math.min(groupNumber * 5, words.length);
-  const progress = ((index + 1) / words.length) * 100;
 
   const playAudio = async () => {
     if (!word.audioUrl) return;
@@ -94,23 +98,6 @@ export default function LearningStage({ words, initialIndex, onProgress, onCompl
 
   return (
     <div className="mx-auto w-full max-w-3xl pb-28 sm:pb-2">
-      <div className="mb-3 sm:mb-7">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-sage px-2.5 py-1 text-[0.7rem] font-bold text-primary sm:gap-2 sm:px-3 sm:py-1.5 sm:text-xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-            Stage 1 <span className="text-primary/50">/</span> Learning
-          </div>
-          <p className="text-[0.7rem] font-semibold text-muted sm:text-sm">Group {groupNumber} of {Math.ceil(words.length / 5)}</p>
-        </div>
-        <div className="mt-2 flex items-center justify-end gap-4 text-[0.7rem] text-muted sm:mt-4 sm:justify-between sm:text-sm">
-          <span className="hidden font-medium sm:inline">Build a feel for each word</span>
-          <span className="shrink-0 font-semibold tabular-nums text-foreground">{String(index + 1).padStart(2, "0")} <span className="font-normal text-muted">/ {String(words.length).padStart(2, "0")}</span></span>
-        </div>
-        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-soft-green sm:mt-2.5 sm:h-1.5" role="progressbar" aria-label="Words learned" aria-valuemin={0} aria-valuemax={words.length} aria-valuenow={index + 1}>
-          <div className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} />
-        </div>
-      </div>
-
       <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_12px_40px_-28px_var(--primary)] sm:rounded-[1.6rem]">
         <div className="px-3 pb-3 pt-3 sm:px-9 sm:pb-8 sm:pt-8">
           <div className="flex items-start justify-between gap-3 sm:gap-4">

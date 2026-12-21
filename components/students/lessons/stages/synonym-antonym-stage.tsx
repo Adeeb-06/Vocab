@@ -20,6 +20,7 @@ interface Props {
   initialState: Pick<LessonResumeState, "synonymIndex" | "synonymAnswers" | "synonymAnswer" | "synonymFeedback">;
   onProgress: (patch: Partial<LessonResumeState>) => void;
   onComplete: (answers: RelatedWordAnswerResult[]) => void;
+  onStepProgress?: (progress: { current: number; total: number; context?: string }) => void;
 }
 
 function normalized(value: string) {
@@ -83,7 +84,7 @@ function createQuestions(words: LessonWord[], seed: string): Question[] {
   });
 }
 
-export default function SynonymAntonymStage({ words, seed, initialState, onProgress, onComplete }: Props) {
+export default function SynonymAntonymStage({ words, seed, initialState, onProgress, onComplete, onStepProgress }: Props) {
   const questions = useMemo(() => createQuestions(words, seed), [words, seed]);
   const [index, setIndex] = useState(() => Math.min(initialState.synonymIndex, questions.length));
   const [answers, setAnswers] = useState(initialState.synonymAnswers);
@@ -92,6 +93,10 @@ export default function SynonymAntonymStage({ words, seed, initialState, onProgr
   const [reviewWordId, setReviewWordId] = useState<string | null>(null);
   const showSummary = index >= questions.length;
   const reviewWord = words.find((word) => word.id === reviewWordId) ?? null;
+
+  useEffect(() => {
+    onStepProgress?.({ current: Math.min(index + 1, Math.max(questions.length, 1)), total: Math.max(questions.length, 1), context: "Question" });
+  }, [index, onStepProgress, questions.length]);
 
   useEffect(() => {
     if (!reviewWordId) return;
@@ -166,15 +171,8 @@ export default function SynonymAntonymStage({ words, seed, initialState, onProgr
 
   const question = questions[index];
   if (!question) return null;
-  const questionProgress = ((index + 1) / questions.length) * 100;
-
   return (
     <div className="mx-auto w-full max-w-2xl pb-2">
-      <div className="mb-5 sm:mb-7">
-        <div className="flex flex-wrap items-center justify-between gap-3"><span className="inline-flex items-center gap-2 rounded-full bg-sage px-3 py-1.5 text-xs font-bold text-primary"><span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />Stage 3 <span className="text-primary/50">/</span> Word connections</span><span className="text-xs font-semibold tabular-nums text-muted sm:text-sm">Question {index + 1} of {questions.length}</span></div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-soft-green" role="progressbar" aria-label="Word connection questions" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={index + 1}><div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${questionProgress}%` }} /></div>
-      </div>
-
       <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[0_12px_40px_-28px_var(--primary)]">
         <div className="bg-sage/55 px-5 py-5 sm:px-8 sm:py-7"><div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs font-bold uppercase tracking-[0.13em] text-primary">Find a {question.type}</span><span className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${question.type === "synonym" ? "bg-soft-green text-primary" : "bg-soft-orange text-foreground"}`}>{question.type}</span></div><h1 className="mt-3 break-words text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{question.word}</h1><p className="mt-1 text-sm text-muted">Choose a word with a {question.type === "synonym" ? "similar" : "opposite"} meaning.</p></div>
         <div className="p-5 sm:p-8"><h2 className="text-sm font-bold text-foreground">Choose the best match</h2><div role="group" aria-label={`${question.type} choices for ${question.word}`} className="mt-3 grid gap-2.5 sm:grid-cols-2 sm:gap-3">{question.options.map((option, optionIndex) => { const selected = answer === option; return <button key={`${question.id}-${option}`} type="button" aria-pressed={selected} disabled={feedback !== null} onClick={() => { setAnswer(option); onProgress({ synonymAnswer: option }); }} className={`flex min-h-14 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed ${selected ? "border-primary bg-sage text-primary ring-1 ring-primary/15" : "border-border bg-card text-foreground hover:border-primary/30 hover:bg-background"}`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${selected ? "bg-primary text-white" : "bg-background text-muted"}`}>{String.fromCharCode(65 + optionIndex)}</span><span className="min-w-0 break-words">{option}</span>{selected && <FiCheck className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}</button>; })}</div>

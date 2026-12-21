@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiArrowRight, FiCheck, FiX } from "react-icons/fi";
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
 
@@ -9,6 +9,7 @@ interface Props {
   initialState: Pick<LessonResumeState, "practiceIndex" | "practiceRetryIds" | "practiceCorrect" | "practiceFirstPassMisses" | "practiceRetryMisses" | "practiceAnswer" | "practiceFeedback">;
   onProgress: (patch: Partial<LessonResumeState>) => void;
   onComplete: (correct: number, missedIds: string[]) => void;
+  onStepProgress?: (progress: { current: number; total: number; context?: string }) => void;
 }
 
 function shuffleWords(words: LessonWord[], seedText: string) {
@@ -24,7 +25,7 @@ function shuffleWords(words: LessonWord[], seedText: string) {
   return shuffled;
 }
 
-export default function PracticeStage({ words, initialState, onProgress, onComplete }: Props) {
+export default function PracticeStage({ words, initialState, onProgress, onComplete, onStepProgress }: Props) {
   const firstPassCount = words.length;
   const [retryIds, setRetryIds] = useState<string[]>(initialState.practiceRetryIds);
   const questions = useMemo(() => {
@@ -37,6 +38,9 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
   const [firstPassCorrect, setFirstPassCorrect] = useState(initialState.practiceCorrect);
   const [firstPassMisses, setFirstPassMisses] = useState<string[]>(initialState.practiceFirstPassMisses);
   const [retryMisses, setRetryMisses] = useState<string[]>(initialState.practiceRetryMisses);
+  useEffect(() => {
+    onStepProgress?.({ current: index + 1, total: questions.length, context: index >= firstPassCount ? "Review round" : "First pass" });
+  }, [firstPassCount, index, onStepProgress, questions.length]);
 
   const word = questions[index];
   const options = useMemo(() => word ? shuffleWords(words, word.id) : [], [word, words]);
@@ -47,10 +51,6 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
 
   const sense = word.senses[0];
   const inRetry = index >= firstPassCount;
-  const passIndex = inRetry ? index - firstPassCount : index;
-  const passCount = inRetry ? questions.length - firstPassCount : firstPassCount;
-  const questionProgress = ((index + 1) / questions.length) * 100;
-
   function checkAnswer() {
     const isCorrect = answer.trim().toLocaleLowerCase() === word.word.trim().toLocaleLowerCase();
     setFeedback(isCorrect);
@@ -102,13 +102,8 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
 
   return (
     <div className="mx-auto w-full max-w-2xl pb-2">
-      <div className="mb-5 sm:mb-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full bg-sage px-3 py-1.5 text-xs font-bold text-primary"><span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />Stage 2 <span className="text-primary/50">/</span> Word practice</span>
-          <span className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-muted">{inRetry ? "Review round" : "First pass"}</span>
-        </div>
-        <div className="mt-4 flex items-end justify-between gap-3"><div><h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Find the word that fits</h2><p className="mt-1 text-sm text-muted">Choose from the word bank or type your answer.</p></div><span className="shrink-0 text-xs font-bold tabular-nums text-primary sm:text-sm">{passIndex + 1}<span className="font-medium text-muted"> / {passCount}</span></span></div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-soft-green" role="progressbar" aria-label="Practice questions" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={index + 1}><div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${questionProgress}%` }} /></div>
+      <div className="mb-4 sm:mb-6">
+        <div className="flex items-end justify-between gap-3"><div><h2 className="text-lg font-bold tracking-tight text-foreground sm:text-2xl">Find the word that fits</h2><p className="mt-1 text-sm text-muted">Choose from the word bank or type your answer.</p></div><span className="shrink-0 rounded-full border border-border bg-card px-2.5 py-1 text-[0.68rem] font-semibold text-muted">{inRetry ? "Review" : "First pass"}</span></div>
       </div>
 
       <section className="overflow-hidden rounded-[1.35rem] border border-border bg-card shadow-[0_12px_40px_-28px_var(--primary)] sm:rounded-[1.6rem]">
@@ -126,7 +121,7 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
           <div className="mt-3 grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:max-h-64 sm:grid-cols-3 sm:gap-2.5">
             {options.map((option) => {
               const selected = answer === option.word;
-              return <button key={option.id} type="button" disabled={feedback !== null} aria-pressed={selected} onClick={() => { setAnswer(option.word); onProgress({ practiceAnswer: option.word }); }} className={`min-h-12 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed ${selected ? "border-primary bg-sage text-primary ring-1 ring-primary/15" : "border-border bg-card text-foreground hover:border-primary/30 hover:bg-background"}`}>{option.word}</button>;
+              return <button key={option.id} type="button" disabled={feedback !== null} aria-pressed={selected} onClick={() => { setAnswer(option.word); onProgress({ practiceAnswer: option.word }); }} className={`min-h-11 rounded-lg border px-2.5 py-2 text-left text-[0.82rem] font-semibold leading-tight transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed sm:min-h-10 sm:px-3 sm:py-2 sm:text-sm ${selected ? "border-primary bg-sage text-primary ring-1 ring-primary/15" : "border-border bg-card text-foreground hover:border-primary/30 hover:bg-background"}`}>{option.word}</button>;
             })}
           </div>
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { FiAlertCircle, FiArrowLeft, FiCheck, FiRefreshCw } from "react-icons/fi";
+import { FiAlertCircle, FiRefreshCw } from "react-icons/fi";
 
 import { useStudentLesson } from "@/hooks/students/use-lesson-detail";
 
@@ -23,6 +23,7 @@ import PracticeStage from "./stages/practice-stage";
 import ClozeStage from "./stages/cloze-stage";
 import SynonymAntonymStage from "./stages/synonym-antonym-stage";
 import ResultsStage from "./stages/results-stage";
+import LessonProgressHeader, { type LessonStepProgress } from "./lesson-progress-header";
 
 interface Props {
   lessonId: string;
@@ -49,6 +50,8 @@ export default function LessonExperience({ lessonId }: Props) {
   const progressSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const progressSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const [progressSaveError, setProgressSaveError] = useState("");
+  const [stageProgress, setStageProgress] = useState<LessonStepProgress>({ current: 1, total: 1 });
+  const reportStageProgress = useCallback((progress: LessonStepProgress) => setStageProgress(progress), []);
 
   const [starting, setStarting] = useState(true);
   const [startError, setStartError] = useState("");
@@ -392,66 +395,21 @@ export default function LessonExperience({ lessonId }: Props) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <header className="mb-3 sm:mb-8">
-        <Link
-          href="/dashboard/lessons"
-          className="mb-1 hidden min-h-8 items-center gap-1.5 rounded-lg pr-2 text-xs font-medium text-muted transition hover:text-primary sm:mb-0 sm:inline-flex sm:min-h-10 sm:gap-2 sm:text-sm"
-        >
-          <FiArrowLeft aria-hidden="true" /> Lessons
-        </Link>
-
-        <section aria-label="Lesson progress" className="rounded-2xl border border-border bg-card p-2.5 shadow-sm sm:mt-2 sm:rounded-3xl sm:p-6">
-          <div className="mb-1.5 flex items-center justify-between sm:hidden">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <Link href="/dashboard/lessons" aria-label="Back to lessons" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background text-primary shadow-sm transition hover:bg-sage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-                <FiArrowLeft aria-hidden="true" />
-              </Link>
-              <span className="truncate rounded-full bg-sage px-2.5 py-1 text-[0.68rem] font-bold text-primary">{lesson.title}</span>
-              {stage < 2 && <span className="shrink-0 rounded-full bg-background px-2 py-1 text-[0.65rem] font-semibold text-muted">Batch {resumeState.batchIndex + 1}/{wordBatches.length}</span>}
-            </div>
-            <span className="ml-2 shrink-0 rounded-full bg-soft-green px-2.5 py-1 text-[0.65rem] font-bold text-primary"><span className="tabular-nums">{stage + 1}/{stages.length}</span> step</span>
-          </div>
-
-          <div className="flex items-start justify-between gap-2 sm:gap-4">
-            <div className="min-w-0">
-              <div className="hidden flex-wrap items-center gap-1.5 sm:flex sm:gap-2">
-                <span className="rounded-full bg-sage px-2.5 py-1 text-xs font-bold text-primary">{lesson.title}</span>
-                {stage < 2 && <span className="rounded-full bg-background px-2.5 py-1 text-xs font-medium text-muted">Batch {resumeState.batchIndex + 1}/{wordBatches.length}</span>}
-              </div>
-              <h1 className="mt-0.5 text-base font-bold leading-tight tracking-tight text-foreground sm:mt-2 sm:text-2xl">{lesson.title}</h1>
-              <p className="mt-0.5 text-[0.7rem] text-muted sm:mt-1 sm:text-sm">{words.length} words <span className="px-1 text-border">·</span> Stage {stage + 1}</p>
-            </div>
-            <span className="hidden shrink-0 rounded-lg bg-soft-green px-2 py-1 text-center text-[0.62rem] font-bold text-primary sm:block sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs"><span className="tabular-nums">{stage + 1}<span className="font-medium text-muted">/{stages.length}</span></span><span className="ml-1 sm:ml-0 sm:block">step</span></span>
-          </div>
-
-          <ol aria-label="Lesson stages" className="mt-2 grid grid-cols-5 gap-1 sm:mt-5 sm:gap-3">
-            {stages.map((item, index) => {
-              const isComplete = index < stage;
-              const isCurrent = index === stage;
-              const shortLabels = ["Learning", "Practice", "Synonyms", "Cloze", "Results"];
-              return (
-                <li key={item} aria-current={isCurrent ? "step" : undefined} className="min-w-0">
-                  <div className={`h-1 rounded-full sm:h-1.5 ${index <= stage ? "bg-primary" : "bg-soft-green"}`} />
-                  <div className="mt-1 min-w-0 sm:mt-2 sm:flex sm:items-center sm:gap-1.5">
-                    <span className={`mx-auto hidden h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-bold sm:mx-0 sm:flex ${isCurrent ? "bg-accent text-foreground" : isComplete ? "bg-soft-green text-primary" : "bg-background text-muted"}`}>
-                      {isComplete ? <FiCheck className="h-3 w-3" aria-hidden="true" /> : index + 1}
-                    </span>
-                    <span className={`block truncate text-center text-[0.58rem] font-semibold leading-tight sm:text-left sm:text-xs ${isCurrent ? "text-primary" : "text-muted"}`}>
-                      <span className="sm:hidden">{shortLabels[index]}</span><span className="hidden sm:inline">{item}</span>
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      </header>
+      <LessonProgressHeader
+        title={lesson.title}
+        stage={stage}
+        stageNames={stages}
+        wordCount={words.length}
+        batch={stage < 2 ? { current: resumeState.batchIndex + 1, total: wordBatches.length } : undefined}
+        progress={stage === 4 ? { current: 1, total: 1, context: "Complete" } : stageProgress}
+      />
 
       {stage === 0 && (
         <LearningStage
           words={currentBatch}
           initialIndex={resumeState.learningIndex}
           onProgress={(learningIndex) => updateResumeState({ learningIndex })}
+          onStepProgress={reportStageProgress}
           onComplete={() => {
             updateResumeState({ stage: 1 });
           }}
@@ -463,6 +421,7 @@ export default function LessonExperience({ lessonId }: Props) {
           words={currentBatch}
           initialState={resumeState}
           onProgress={updateResumeState}
+          onStepProgress={reportStageProgress}
           onComplete={(correct, missedIds) => {
             const isLastBatch = resumeState.batchIndex >= wordBatches.length - 1;
             updateResumeState(isLastBatch
@@ -498,6 +457,7 @@ export default function LessonExperience({ lessonId }: Props) {
           seed={lessonId}
           initialState={resumeState}
           onProgress={updateResumeState}
+          onStepProgress={reportStageProgress}
           onComplete={(synonymAnswers) => updateResumeState({
             stage: 3,
             synonymIndex: synonymAnswers.length,
@@ -515,6 +475,7 @@ export default function LessonExperience({ lessonId }: Props) {
           submitAnswers={(answers) => submitLessonClozeAssessment(lessonId, answers)}
           initialState={resumeState}
           onProgress={updateResumeState}
+          onStepProgress={reportStageProgress}
           onRestart={restartLessonFromStageOne}
           onComplete={() => updateResumeState({ stage: 4 })}
         />

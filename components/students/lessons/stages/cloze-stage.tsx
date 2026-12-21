@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FiArrowRight, FiCheckCircle, FiEye, FiEyeOff, FiRefreshCw } from "react-icons/fi";
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
 import type { LessonClozeAssessmentResult, LessonClozeSubmission } from "@/lib/student/lesson-detail";
@@ -19,6 +19,7 @@ interface Props {
   initialState: Pick<LessonResumeState, "clozeIndex" | "clozeAnswers" | "clozeAnswer" | "clozeResult" | "clozeWordListUses">;
   onProgress: (patch: Partial<LessonResumeState>) => void;
   onComplete: (correct: number, total: number) => void;
+  onStepProgress?: (progress: { current: number; total: number; context?: string }) => void;
 }
 
 interface AnswerResult {
@@ -34,7 +35,7 @@ function displayPrompt(prompt: string) {
   return prompt.replace(/{{\s*(?:blank|answer|word)\s*}}|\[\s*(?:blank|answer|word)\s*\]|<\s*(?:blank|answer|word)\s*>|_{2,}/gi, "____");
 }
 
-export default function ClozeStage({ shuffleKey, words, submitAnswers, initialState, onProgress, onRestart, showRestartButton = true, stageLabel = "STAGE 4 · CLOZE CHALLENGE", heading = "Complete the sentence", instructions = "Answer each question. Your answers will be checked together when you submit the full cloze assessment.", summaryTitle = "CLOZE CHALLENGE COMPLETE", continueLabel = "Continue to lesson results", onComplete }: Props) {
+export default function ClozeStage({ shuffleKey, words, submitAnswers, initialState, onProgress, onRestart, showRestartButton = true, stageLabel = "STAGE 4 · CLOZE CHALLENGE", heading = "Complete the sentence", instructions = "Answer each question. Your answers will be checked together when you submit the full cloze assessment.", summaryTitle = "CLOZE CHALLENGE COMPLETE", continueLabel = "Continue to lesson results", onComplete, onStepProgress }: Props) {
   const questions = useMemo(
     () => {
       const remaining = words
@@ -77,6 +78,10 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
   const [restartError, setRestartError] = useState("");
   const [wordListUses, setWordListUses] = useState(() => Math.min(Math.max(initialState.clozeWordListUses, 0), 5));
   const [showWordList, setShowWordList] = useState(false);
+
+  useEffect(() => {
+    onStepProgress?.({ current: Math.min(index + 1, Math.max(questions.length, 1)), total: Math.max(questions.length, 1), context: "Question" });
+  }, [index, onStepProgress, questions.length]);
 
   async function restartFromStageOne() {
     if (!onRestart || restarting || submitting) return;
@@ -238,17 +243,13 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
     collocation_blank: "Collocation",
     multiple_choice: "Choose the answer",
   };
-  const questionProgress = ((index + 1) / questions.length) * 100;
-
   return (
     <div className={`mx-auto w-full pb-2 ${hasChoices ? "max-w-3xl" : "max-w-5xl"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-2 rounded-full bg-sage px-3 py-1.5 text-xs font-bold text-primary"><span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />{stageLabel}</span>
         {showRestartButton && <button type="button" onClick={restartFromStageOne} disabled={restarting || submitting} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-muted transition hover:bg-background disabled:opacity-50"><FiRefreshCw size={13} aria-hidden="true" />{restarting ? "Saving restart..." : "Start from Stage 1"}</button>}
       </div>
       {restartError && <p role="alert" className="mt-2 text-sm text-error">{restartError}</p>}
-      <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4"><div><h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">{heading}</h1><p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{instructions}</p></div><span className="shrink-0 text-xs font-bold tabular-nums text-primary sm:pb-1">Question {index + 1} of {questions.length}</span></div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-soft-green" role="progressbar" aria-label="Cloze questions" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={index + 1}><div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${questionProgress}%` }} /></div>
+      <div className="mt-3 sm:mt-4"><h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">{heading}</h1><p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{instructions}</p></div>
 
       <div className={`mt-5 grid items-start gap-4 sm:mt-6 sm:gap-5 ${hasChoices ? "" : "lg:grid-cols-[minmax(0,1fr)_18rem]"}`}>
         <div className="min-w-0">
