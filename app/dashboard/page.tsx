@@ -79,14 +79,14 @@ function ContinueLearning({ lesson, collectionTitle }: { lesson: StudentLesson |
 
 function ProgressOverview({ completion, completedLessons, totalLessons, totalWords, streak }: { completion: number; completedLessons: number; totalLessons: number; totalWords: number; streak: number }) {
   return (
-    <section aria-label="Learning overview" className="grid grid-cols-[auto_1fr] items-center gap-3.5 rounded-[1.35rem] border border-border bg-sage/70 p-3.5 sm:gap-5 sm:rounded-3xl sm:p-5 lg:grid-cols-[auto_1fr]">
+    <section aria-label="Learning overview" className="grid grid-cols-[auto_1fr] items-center gap-3.5 rounded-[1.35rem] border border-border bg-sage/70 p-3.5 sm:gap-5 sm:rounded-3xl sm:p-5 lg:grid-cols-1 lg:justify-items-center">
       <div role="img" aria-label={`${completion}% of lessons complete`} className="flex h-[4.6rem] w-[4.6rem] items-center justify-center rounded-full sm:h-24 sm:w-24" style={{ background: `conic-gradient(var(--primary) ${completion}%, var(--soft-green) ${completion}% 100%)` }}>
         <div className="flex h-[3.95rem] w-[3.95rem] flex-col items-center justify-center rounded-full bg-card sm:h-[5.2rem] sm:w-[5.2rem]">
           <span className="text-lg font-bold tabular-nums leading-none text-primary sm:text-2xl">{completion}%</span>
           <span className="mt-1 text-[0.58rem] font-semibold text-muted sm:text-[0.65rem]">complete</span>
         </div>
       </div>
-      <div className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2.5 sm:gap-x-5 sm:gap-y-3 lg:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-2.5 sm:gap-x-5 sm:gap-y-3 lg:w-full lg:grid-cols-3 lg:gap-x-2">
         <div className="min-w-0">
           <p className="text-[0.62rem] font-semibold text-muted sm:text-xs">Lessons</p>
           <p className="mt-0.5 truncate text-sm font-bold tabular-nums text-foreground sm:text-lg">{completedLessons}<span className="font-medium text-muted"> / {totalLessons}</span></p>
@@ -205,8 +205,10 @@ export default function DashboardPage() {
       </header>
 
       {lessonsQuery.isLoading ? <div className="space-y-3"><div className="h-48 animate-pulse rounded-3xl bg-soft-green sm:h-56" /><div className="h-28 animate-pulse rounded-3xl bg-soft-green" /><div className="h-72 animate-pulse rounded-3xl bg-soft-green" /></div> : lessonsQuery.isError ? <section className="rounded-2xl border border-error/20 bg-card p-5 text-sm text-error" role="alert">Couldn&apos;t load your learning overview. Visit <Link className="font-semibold underline" href="/dashboard/lessons">My Lessons</Link> to try again.</section> : <>
-        <ContinueLearning lesson={continueLesson?.lesson ?? null} collectionTitle={continueLesson?.collectionTitle ?? null} />
-        <ProgressOverview completion={completion} completedLessons={completedCount} totalLessons={lessons.length} totalWords={totalWords} streak={statsQuery.data?.currentStreak ?? 0} />
+        <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.8fr)] lg:items-stretch lg:gap-4">
+          <ContinueLearning lesson={continueLesson?.lesson ?? null} collectionTitle={continueLesson?.collectionTitle ?? null} />
+          <ProgressOverview completion={completion} completedLessons={completedCount} totalLessons={lessons.length} totalWords={totalWords} streak={statsQuery.data?.currentStreak ?? 0} />
+        </div>
 
         <div className="grid gap-3.5 lg:grid-cols-[1.35fr_0.85fr] lg:gap-4">
           <LearningStats stats={statsQuery.data} completedCount={statsQuery.data?.completedLessonCount ?? completedCount} totalLessons={lessons.length} recallAccuracy={statsQuery.data?.recallAccuracy} />
