@@ -395,25 +395,36 @@ export default function LessonExperience({ lessonId }: Props) {
       <header className="mb-3 sm:mb-8">
         <Link
           href="/dashboard/lessons"
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg pr-2 text-xs font-medium text-muted transition hover:text-primary sm:min-h-10 sm:gap-2 sm:text-sm"
+          className="mb-1 hidden min-h-8 items-center gap-1.5 rounded-lg pr-2 text-xs font-medium text-muted transition hover:text-primary sm:mb-0 sm:inline-flex sm:min-h-10 sm:gap-2 sm:text-sm"
         >
           <FiArrowLeft aria-hidden="true" /> Lessons
         </Link>
 
-        <section aria-label="Lesson progress" className="mt-1 rounded-2xl border border-border bg-card p-2.5 shadow-sm sm:mt-2 sm:rounded-3xl sm:p-6">
-          <div className="flex items-start justify-between gap-2 sm:gap-4">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-
-                {stage < 2 && <span className="rounded-full bg-background px-2 py-0.5 text-[0.65rem] font-medium text-muted sm:px-2.5 sm:py-1 sm:text-xs">Batch {resumeState.batchIndex + 1}/{wordBatches.length}</span>}
-              </div>
-              <h1 className="mt-0.5 text-base font-bold leading-tight tracking-tight text-foreground sm:mt-2 sm:text-2xl">{lesson.title}</h1>
-              <p className="mt-0.5 text-[0.7rem] text-muted sm:mt-1 sm:text-sm">{words.length} words <span className="px-1 text-border">·</span> {stages[stage]}</p>
+        <section aria-label="Lesson progress" className="rounded-2xl border border-border bg-card p-2.5 shadow-sm sm:mt-2 sm:rounded-3xl sm:p-6">
+          <div className="mb-1.5 flex items-center justify-between sm:hidden">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Link href="/dashboard/lessons" aria-label="Back to lessons" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background text-primary shadow-sm transition hover:bg-sage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <FiArrowLeft aria-hidden="true" />
+              </Link>
+              <span className="truncate rounded-full bg-sage px-2.5 py-1 text-[0.68rem] font-bold text-primary">{lesson.title}</span>
+              {stage < 2 && <span className="shrink-0 rounded-full bg-background px-2 py-1 text-[0.65rem] font-semibold text-muted">Batch {resumeState.batchIndex + 1}/{wordBatches.length}</span>}
             </div>
-            <span className="shrink-0 rounded-lg bg-soft-green px-2 py-1 text-center text-[0.62rem] font-bold text-primary sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs"><span className="tabular-nums">{stage + 1}<span className="font-medium text-muted">/{stages.length}</span></span><span className="ml-1 sm:ml-0 sm:block">step</span></span>
+            <span className="ml-2 shrink-0 rounded-full bg-soft-green px-2.5 py-1 text-[0.65rem] font-bold text-primary"><span className="tabular-nums">{stage + 1}/{stages.length}</span> step</span>
           </div>
 
-          <ol aria-label="Lesson stages" className="mt-2.5 grid grid-cols-5 gap-1 sm:mt-5 sm:gap-3">
+          <div className="flex items-start justify-between gap-2 sm:gap-4">
+            <div className="min-w-0">
+              <div className="hidden flex-wrap items-center gap-1.5 sm:flex sm:gap-2">
+                <span className="rounded-full bg-sage px-2.5 py-1 text-xs font-bold text-primary">{lesson.title}</span>
+                {stage < 2 && <span className="rounded-full bg-background px-2.5 py-1 text-xs font-medium text-muted">Batch {resumeState.batchIndex + 1}/{wordBatches.length}</span>}
+              </div>
+              <h1 className="mt-0.5 text-base font-bold leading-tight tracking-tight text-foreground sm:mt-2 sm:text-2xl">{lesson.title}</h1>
+              <p className="mt-0.5 text-[0.7rem] text-muted sm:mt-1 sm:text-sm">{words.length} words <span className="px-1 text-border">·</span> Stage {stage + 1}</p>
+            </div>
+            <span className="hidden shrink-0 rounded-lg bg-soft-green px-2 py-1 text-center text-[0.62rem] font-bold text-primary sm:block sm:rounded-xl sm:px-3 sm:py-2 sm:text-xs"><span className="tabular-nums">{stage + 1}<span className="font-medium text-muted">/{stages.length}</span></span><span className="ml-1 sm:ml-0 sm:block">step</span></span>
+          </div>
+
+          <ol aria-label="Lesson stages" className="mt-2 grid grid-cols-5 gap-1 sm:mt-5 sm:gap-3">
             {stages.map((item, index) => {
               const isComplete = index < stage;
               const isCurrent = index === stage;

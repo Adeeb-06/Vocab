@@ -1,6 +1,18 @@
 {
   "version": 1,
   "skills": {
+    "frontend-code-review": {
+      "source": "DNM03/frontend-code-review",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-code-review/SKILL.md",
+      "computedHash": "2ba0f63a359132209b6e8584a02c4d8dfff7faa4660c9bec363050f1e8136dcf"
+    },
+    "interface-design": {
+      "source": "Dammyjay93/interface-design",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/interface-design/SKILL.md",
+      "computedHash": "55a83a96d1e3d161b8c3630dab8ae2dd4547d92636d3d9b4b447d7d59163e084"
+    },
     "prisma-cli": {
       "source": "prisma/skills",
       "sourceType": "github",
@@ -60,6 +72,24 @@
       "sourceType": "github",
       "skillPath": "prisma-upgrade-v7/SKILL.md",
       "computedHash": "d3f7e7862612eaba013c99fc51452a98a0071394f83014dff0d85514137955c1"
+    },
+    "testing-playwright": {
+      "source": "Syo-M/codex-frontend-skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/testing-playwright/SKILL.md",
+      "computedHash": "56bfbe228b23d633e6bca0fd8e6e6eda1cd8ef8d31a224a3a5f3c7fecbb7f3cc"
+    },
+    "token-saver-codex": {
+      "source": "otnc/skills_ai-agent-saving-tech",
+      "sourceType": "github",
+      "skillPath": "skills/token-saver-codex/SKILL.md",
+      "computedHash": "454f813fd34085b3645131fc5605431b60171db737daffa6269df3318170188d"
+    },
+    "vercel-react-best-practices": {
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "computedHash": "2e444dd05851f250eb0b17fe3ca176d9636d13f09b33511f07dc7d34f422e0a0"
     }
   }
 }
