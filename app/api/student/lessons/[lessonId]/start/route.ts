@@ -136,6 +136,7 @@ export async function PATCH(
       Array.isArray(state.practiceRetryIds) &&
       Array.isArray(state.practiceFirstPassMisses) &&
       Array.isArray(state.practiceRetryMisses) &&
+      (!("practiceClearedWordIds" in state) || Array.isArray(state.practiceClearedWordIds)) &&
       Array.isArray(state.synonymAnswers) &&
       Array.isArray(state.clozeAnswers) &&
       typeof state.practiceAnswer === "string" &&
@@ -149,6 +150,11 @@ export async function PATCH(
     if (!validState || JSON.stringify(state).length > 100_000) {
       return NextResponse.json({ error: "Invalid lesson progress data." }, { status: 400 });
     }
+
+    const persistedState = {
+      ...state,
+      practiceClearedWordIds: Array.isArray(state.practiceClearedWordIds) ? state.practiceClearedWordIds : [],
+    };
 
     const existing = await prisma.userLessonProgress.findUnique({
       where: { userId_lessonId: { userId: auth.user.id, lessonId } },
@@ -166,12 +172,12 @@ export async function PATCH(
         lessonId,
         status: "IN_PROGRESS",
         startedAt: new Date(),
-        lessonState: state as Prisma.InputJsonValue,
+        lessonState: persistedState as Prisma.InputJsonValue,
       },
       update: {
         status: "IN_PROGRESS",
         startedAt: existing?.startedAt ?? new Date(),
-        lessonState: state as Prisma.InputJsonValue,
+        lessonState: persistedState as Prisma.InputJsonValue,
       },
       select: { status: true, lessonState: true, updatedAt: true },
     });

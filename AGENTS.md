@@ -59,6 +59,7 @@ The app uses real user and curriculum data. Keep progress, unlocking, scheduling
 | `app/api/admin/` | Authenticated admin APIs for vocabulary and curriculum management |
 | `components/students/lessons/` | Lesson experience and its learning, practice, related-word, cloze, and results stages |
 | `components/students/active-recall/` | Daily review session UI |
+| `components/students/word-list/` | Student vocabulary list and word-card dialog |
 | `components/admin/` | Admin content creation and editing UI |
 | `components/admin/programs/` | Program creation and ordered lesson selection |
 | `components/dashbaord/` | Shared dashboard navigation/sidebar (directory spelling is historical) |
@@ -76,8 +77,10 @@ The app uses real user and curriculum data. Keep progress, unlocking, scheduling
 
 - `/auth` — sign-in flow.
 - `/dashboard` — student overview.
+- `/dashboard/profile` — student Firebase account profile details.
 - `/dashboard/lessons` — lesson/program list.
 - `/dashboard/lessons/[lessonId]` — one lesson experience.
+- `/dashboard/word-list` — searchable word progress shelf with learning boxes and practice flags.
 - `/dashboard/active-recall` — scheduled daily word review.
 - `/dashboard/lessons/due-review` — lesson review words.
 

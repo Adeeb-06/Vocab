@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FiArrowRight, FiCheck, FiLock, FiPlay } from "react-icons/fi";
+import { FiArrowRight, FiCheck, FiLock, FiPlay, FiRefreshCw } from "react-icons/fi";
 import type { StudentLesson } from "@/lib/student/lessons";
 
 interface LessonCardProps {
@@ -15,7 +15,7 @@ export default function LessonCard({ lesson, programTitle, index, showProgramLab
   const current = lesson.isCurrent && unlocked;
   const stageLabels = ["Learning", "Practice", "Synonyms", "Cloze", "Results"];
   const currentStage = Math.min(stageLabels.length - 1, Math.max(0, lesson.progressStage ?? 0));
-  const actionLabel = completed ? "Review Lesson" : lesson.status === "IN_PROGRESS" ? "Continue Learning" : "Start Lesson";
+  const actionLabel = lesson.status === "IN_PROGRESS" ? "Continue Learning" : "Start Lesson";
 
   return (
     <article className={`rounded-2xl border p-4 transition-colors sm:rounded-[1.25rem] sm:p-5 ${current ? "border-primary/35 bg-sage/65 shadow-sm shadow-primary/5" : completed ? "border-border bg-card" : "border-border bg-card/80 hover:bg-card"}`}>
@@ -40,7 +40,10 @@ export default function LessonCard({ lesson, programTitle, index, showProgramLab
           </div>
         </div>
 
-        {unlocked ? <Link href={`/dashboard/lessons/${lesson.id}`} className={`inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-11 sm:w-auto sm:min-w-36 ${current ? "bg-primary text-white hover:bg-primary/90" : "border border-border bg-card text-primary hover:bg-sage"}`}>{actionLabel}<FiArrowRight className="h-4 w-4 text-accent" aria-hidden="true" /></Link> : <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-background/80 px-4 text-sm font-semibold text-muted sm:min-h-11 sm:min-w-36"><FiLock className="h-3.5 w-3.5" aria-hidden="true" />Locked</span>}
+        {unlocked ? completed ? <div className="grid w-full shrink-0 gap-2 sm:w-auto sm:grid-cols-2">
+          <Link href={`/dashboard/lessons/${lesson.id}?mode=results`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-bold text-primary transition hover:bg-sage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><FiCheck className="h-4 w-4" aria-hidden="true" />View results</Link>
+          <Link href={`/dashboard/lessons/${lesson.id}?mode=retake`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-white transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><FiRefreshCw className="h-4 w-4 text-accent" aria-hidden="true" />Review words & cloze</Link>
+        </div> : <Link href={`/dashboard/lessons/${lesson.id}`} className={`inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-11 sm:w-auto sm:min-w-36 ${current ? "bg-primary text-white hover:bg-primary/90" : "border border-border bg-card text-primary hover:bg-sage"}`}>{actionLabel}<FiArrowRight className="h-4 w-4 text-accent" aria-hidden="true" /></Link> : <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-background/80 px-4 text-sm font-semibold text-muted sm:min-h-11 sm:min-w-36"><FiLock className="h-3.5 w-3.5" aria-hidden="true" />Locked</span>}
       </div>
     </article>
   );

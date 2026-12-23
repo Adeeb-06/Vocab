@@ -3,6 +3,7 @@ import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAccessibleLesson } from "@/lib/student/lesson-access";
 import { getAudioBucket } from "@/lib/mongodb-audio";
+import { clozeDistractorTerms, clozeHint, clozeOptions } from "@/lib/student/cloze-question-utils";
 
 type RouteContext = {
   params: Promise<{ lessonId: string }>;
@@ -13,41 +14,6 @@ const OPTION_PATTERNS = new Set([
   "collocation_blank",
   "sentence_blank",
 ]);
-
-function normalizeOption(value: string) {
-  return value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-function optionHash(value: string) {
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-function seededOrder(values: string[], seed: string) {
-  return [...values].sort((left, right) => {
-    const difference = optionHash(`${seed}:${left}`) - optionHash(`${seed}:${right}`);
-    return difference || left.localeCompare(right);
-  });
-}
-
-function getConfiguredHint(config: unknown) {
-  if (!config || typeof config !== "object" || Array.isArray(config)) return null;
-  const hint = (config as Record<string, unknown>).hint;
-  return typeof hint === "string" && hint.trim() ? hint.trim() : null;
-}
-
-function shuffleOptions(values: string[]) {
-  const shuffled = [...values];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-  return shuffled;
-}
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
   await connection();
@@ -136,6 +102,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
                       sense: {
                         select: {
                           partOfSpeech: true,
+                          meaningEn: true,
+                          meaningBn: true,
                         },
                       },
                     },
@@ -184,6 +152,13 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       : [];
 
     const clozeById = new Map(answerPool.map((cloze) => [cloze.id, cloze]));
+    const lessonWordCandidates = clozeDistractorTerms(lesson.items.map(({ word }) => ({
+      word: word.word,
+      senses: word.senses,
+      clozes: [],
+    })));
+    const lessonClozeCandidates = answerPool.flatMap((cloze) => [cloze.answerText, ...cloze.acceptedAnswers]);
+    const candidateTerms = [...lessonWordCandidates, ...lessonClozeCandidates];
     const lessonWithOptions = {
       ...lesson,
       items: lesson.items.map((item) => ({
@@ -192,17 +167,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
           ...item.word,
           clozes: item.word.clozes.map((cloze) => {
             const source = clozeById.get(cloze.id);
-            const firstLetter = source?.answerText.trim().charAt(0);
-            const hint = cloze.pattern === "meaning_blank"
-              ? getConfiguredHint(cloze.config) ?? (
-                  [
-                    cloze.sense.partOfSpeech
-                      ? `Part of speech: ${cloze.sense.partOfSpeech}`
-                      : null,
-                    firstLetter ? `Starts with “${firstLetter.toLocaleUpperCase()}”` : null,
-                  ].filter(Boolean).join(" · ") || null
-                )
-              : null;
+            const hint = clozeHint(cloze.pattern, cloze.config, cloze.sense, source?.answerText ?? "");
 
             if (!OPTION_PATTERNS.has(cloze.pattern)) {
               return { ...cloze, hint, options: [] as string[] };
@@ -210,39 +175,10 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
             if (!source) return { ...cloze, hint, options: [] as string[] };
 
-            const validForThisQuestion = new Set(
-              [source.answerText, ...source.acceptedAnswers].map(normalizeOption),
-            );
-            const distractors = new Map<string, string>();
-
-            for (const candidate of answerPool) {
-              if (candidate.wordId === source.wordId) continue;
-              for (const text of [candidate.answerText, ...candidate.acceptedAnswers]) {
-                const normalized = normalizeOption(text);
-                if (normalized && !validForThisQuestion.has(normalized) && !distractors.has(normalized)) {
-                  distractors.set(normalized, text.trim());
-                }
-              }
-            }
-
-            for (const word of lesson.items) {
-              if (word.word.id === source.wordId) continue;
-              const normalized = normalizeOption(word.word.word);
-              if (normalized && !validForThisQuestion.has(normalized) && !distractors.has(normalized)) {
-                distractors.set(normalized, word.word.word);
-              }
-            }
-
-            const distractorOptions = seededOrder(
-              [...distractors.values()],
-              cloze.id,
-            ).slice(0, 3);
             return {
               ...cloze,
               hint,
-              options: shuffleOptions(
-                [source.answerText, ...distractorOptions],
-              ),
+              options: clozeOptions(source.answerText, source.acceptedAnswers, candidateTerms, `${lessonId}:${cloze.id}`),
             };
           }),
         },

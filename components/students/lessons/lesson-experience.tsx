@@ -13,6 +13,7 @@ import {
   createLessonResumeState,
   saveStudentLessonState,
   submitLessonClozeAssessment,
+  previewLessonClozeAssessment,
   startStudentLesson,
   type LessonResumeState,
 } from "@/lib/student/lesson-detail";
@@ -27,6 +28,7 @@ import LessonProgressHeader, { type LessonStepProgress } from "./lesson-progress
 
 interface Props {
   lessonId: string;
+  mode?: "lesson" | "results" | "retake";
 }
 
 const stages = [
@@ -37,7 +39,7 @@ const stages = [
   "Results",
 ];
 
-export default function LessonExperience({ lessonId }: Props) {
+export default function LessonExperience({ lessonId, mode = "lesson" }: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -51,6 +53,7 @@ export default function LessonExperience({ lessonId }: Props) {
   const progressSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const [progressSaveError, setProgressSaveError] = useState("");
   const [stageProgress, setStageProgress] = useState<LessonStepProgress>({ current: 1, total: 1 });
+  const [retakeStage, setRetakeStage] = useState<0 | 1>(0);
   const reportStageProgress = useCallback((progress: LessonStepProgress) => setStageProgress(progress), []);
 
   const [starting, setStarting] = useState(true);
@@ -65,11 +68,13 @@ export default function LessonExperience({ lessonId }: Props) {
 
     async function start() {
       try {
-        await startStudentLesson(lessonId);
-        await queryClient.invalidateQueries({
-          queryKey: ["student", "lesson", lessonId],
-          exact: true,
-        });
+        if (mode === "lesson") {
+          await startStudentLesson(lessonId);
+          await queryClient.invalidateQueries({
+            queryKey: ["student", "lesson", lessonId],
+            exact: true,
+          });
+        }
       } catch (error) {
         if (!cancelled) {
           setStartError(
@@ -86,7 +91,7 @@ export default function LessonExperience({ lessonId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lessonId, queryClient]);
+  }, [lessonId, mode, queryClient]);
 
   const words = useMemo(
     () => lesson?.items.map((item) => item.word) ?? [],
@@ -106,7 +111,7 @@ export default function LessonExperience({ lessonId }: Props) {
     [words]
   );
 
-  const stored = data?.progress?.status === "IN_PROGRESS"
+  const stored = data?.progress?.status === "IN_PROGRESS" || data?.progress?.status === "COMPLETED"
     ? data.progress.lessonState
     : null;
   const storedResumeState = (() => {
@@ -145,6 +150,7 @@ export default function LessonExperience({ lessonId }: Props) {
       practiceRetryIds: Array.isArray(stored.practiceRetryIds) ? stored.practiceRetryIds.filter((id) => currentBatch.some((word) => word.id === id)) : [],
       practiceFirstPassMisses: Array.isArray(stored.practiceFirstPassMisses) ? stored.practiceFirstPassMisses.filter((id) => currentBatch.some((word) => word.id === id)) : [],
       practiceRetryMisses: Array.isArray(stored.practiceRetryMisses) ? stored.practiceRetryMisses.filter((id) => words.some((word) => word.id === id)) : [],
+      practiceClearedWordIds: Array.isArray(stored.practiceClearedWordIds) ? stored.practiceClearedWordIds.filter((id) => words.some((word) => word.id === id)) : [],
       synonymIndex: isCurrentStageFlow && Number.isInteger(stored.synonymIndex) ? Math.max(0, stored.synonymIndex) : 0,
       synonymAnswers: isCurrentStageFlow && Array.isArray(stored.synonymAnswers) ? stored.synonymAnswers : [],
       synonymAnswer: isCurrentStageFlow && typeof stored.synonymAnswer === "string" ? stored.synonymAnswer : "",
@@ -162,7 +168,8 @@ export default function LessonExperience({ lessonId }: Props) {
   const resumeState = localResumeState?.lessonId === lessonId
     ? localResumeState.state
     : storedResumeState;
-  const stage = resumeState.stage;
+  const stage = mode === "retake" ? (retakeStage === 0 ? 0 : 3) : mode === "results" ? 4 : resumeState.stage;
+  const headerStage = mode === "retake" ? retakeStage : stage;
   const practiceCorrect = resumeState.practiceCorrect;
   const reviewIds = resumeState.practiceRetryMisses;
   const clozeCorrect = resumeState.clozeAnswers.filter((answer) => answer.isCorrect).length;
@@ -182,7 +189,7 @@ export default function LessonExperience({ lessonId }: Props) {
     return [...incorrectByWord.entries()].filter(([, count]) => count >= 2).map(([wordId]) => wordId);
   }, [resumeState.clozeAnswers, words]);
   const currentBatch = wordBatches[resumeState.batchIndex] ?? [];
-  const shouldTrackLearningTime = Boolean(lesson) && !starting && stage < 4;
+  const shouldTrackLearningTime = mode === "lesson" && Boolean(lesson) && !starting && stage < 4;
 
   useEffect(() => {
     if (!shouldTrackLearningTime) return;
@@ -317,6 +324,10 @@ export default function LessonExperience({ lessonId }: Props) {
     : 0;
 
   async function finishLesson() {
+    if (mode === "results") {
+      router.push("/dashboard/lessons");
+      return;
+    }
     setSaving(true);
     setSaveError("");
 
@@ -379,6 +390,10 @@ export default function LessonExperience({ lessonId }: Props) {
     );
   }
 
+  if (mode === "results" && data.progress?.status !== "COMPLETED") {
+    return <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-6 text-center"><h2 className="font-bold text-foreground">Results are not available yet</h2><p className="mt-2 text-sm text-muted">Finish this lesson to view its saved results.</p><Link href="/dashboard/lessons" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-white">Back to lessons</Link></div>;
+  }
+
   if (!words.length) {
     return (
       <div className="rounded-2xl border border-border bg-card p-8 text-center">
@@ -397,14 +412,24 @@ export default function LessonExperience({ lessonId }: Props) {
     <div className="mx-auto max-w-4xl">
       <LessonProgressHeader
         title={lesson.title}
-        stage={stage}
-        stageNames={stages}
+        stage={headerStage}
+        stageNames={mode === "retake" ? ["Review words", "Cloze"] : stages}
         wordCount={words.length}
-        batch={stage < 2 ? { current: resumeState.batchIndex + 1, total: wordBatches.length } : undefined}
-        progress={stage === 4 ? { current: 1, total: 1, context: "Complete" } : stageProgress}
+        batch={mode === "lesson" && stage < 2 ? { current: resumeState.batchIndex + 1, total: wordBatches.length } : undefined}
+        progress={mode === "retake" ? stageProgress : stage === 4 ? { current: 1, total: 1, context: "Complete" } : stageProgress}
       />
 
-      {stage === 0 && (
+      {mode === "retake" && retakeStage === 0 && (
+        <LearningStage
+          words={words}
+          initialIndex={0}
+          onProgress={() => undefined}
+          onStepProgress={reportStageProgress}
+          onComplete={() => setRetakeStage(1)}
+        />
+      )}
+
+      {mode === "lesson" && stage === 0 && (
         <LearningStage
           words={currentBatch}
           initialIndex={resumeState.learningIndex}
@@ -416,7 +441,7 @@ export default function LessonExperience({ lessonId }: Props) {
         />
       )}
 
-      {stage === 1 && (
+      {mode === "lesson" && stage === 1 && (
         <PracticeStage
           words={currentBatch}
           initialState={resumeState}
@@ -451,7 +476,7 @@ export default function LessonExperience({ lessonId }: Props) {
         />
       )}
 
-      {stage === 2 && (
+      {mode === "lesson" && stage === 2 && (
         <SynonymAntonymStage
           words={words}
           seed={lessonId}
@@ -468,20 +493,26 @@ export default function LessonExperience({ lessonId }: Props) {
         />
       )}
 
-      {stage === 3 && (
+      {((mode === "lesson" && stage === 3) || (mode === "retake" && retakeStage === 1)) && (
         <ClozeStage
-          shuffleKey={lessonId}
+          key={`${lessonId}-${mode}`}
+          shuffleKey={`${lessonId}-${mode}`}
           words={words}
-          submitAnswers={(answers) => submitLessonClozeAssessment(lessonId, answers)}
-          initialState={resumeState}
-          onProgress={updateResumeState}
+          submitAnswers={(answers) => mode === "retake" ? previewLessonClozeAssessment(lessonId, answers) : submitLessonClozeAssessment(lessonId, answers)}
+          initialState={mode === "retake" ? createLessonResumeState() : resumeState}
+          onProgress={mode === "retake" ? () => undefined : updateResumeState}
           onStepProgress={reportStageProgress}
-          onRestart={restartLessonFromStageOne}
-          onComplete={() => updateResumeState({ stage: 4 })}
+          onRestart={mode === "lesson" ? restartLessonFromStageOne : undefined}
+          showRestartButton={mode === "lesson"}
+          heading={mode === "retake" ? "Retake the cloze challenge" : undefined}
+          instructions={mode === "retake" ? "Your word review is complete. Answer the questions to see your fresh result." : undefined}
+          summaryTitle={mode === "retake" ? "CLOZE RETAKE COMPLETE" : undefined}
+          continueLabel={mode === "retake" ? "Back to lessons" : undefined}
+          onComplete={() => mode === "retake" ? router.push("/dashboard/lessons") : updateResumeState({ stage: 4 })}
         />
       )}
 
-      {stage === 4 && (
+      {((mode === "lesson" && stage === 4) || mode === "results") && (
         <>
           <ResultsStage
             lessonTitle={lesson.title}
@@ -494,6 +525,7 @@ export default function LessonExperience({ lessonId }: Props) {
             synonymCorrect={synonymCorrect}
             synonymTotal={synonymTotal}
             saving={saving}
+            finishLabel={mode === "results" ? "Back to lessons" : undefined}
             onFinish={finishLesson}
           />
 
@@ -505,7 +537,7 @@ export default function LessonExperience({ lessonId }: Props) {
         </>
       )}
 
-      {progressSaveError && (
+      {mode === "lesson" && progressSaveError && (
         <p role="alert" className="mt-4 text-center text-sm text-amber-700">
           Your latest lesson position could not be saved: {progressSaveError}
         </p>

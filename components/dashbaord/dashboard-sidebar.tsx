@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import type { User } from "firebase/auth";
 import type { IconType } from "react-icons";
-import { FiBookOpen, FiLogOut, FiX } from "react-icons/fi";
+import { FiBookOpen, FiLogOut, FiUser, FiX } from "react-icons/fi";
 
 interface DashboardSidebarProps {
   user: User;
@@ -26,6 +27,7 @@ export default function DashboardSidebar({
   links,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
+  const profileMenuRef = useRef<HTMLDetailsElement>(null);
   const displayName = user.displayName || "User";
   const initials = displayName
     .split(/\s+/)
@@ -39,6 +41,26 @@ export default function DashboardSidebar({
       ? pathname === href
       : pathname === href || pathname.startsWith(`${href}/`);
   const homeHref = links[0]?.href || "/dashboard";
+
+  useEffect(() => {
+    const closeMenu = (event: PointerEvent) => {
+      if (!profileMenuRef.current?.contains(event.target as Node)) {
+        if (profileMenuRef.current) profileMenuRef.current.open = false;
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && profileMenuRef.current?.open) {
+        profileMenuRef.current.open = false;
+        profileMenuRef.current.querySelector("summary")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeMenu);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", closeMenu);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   return (
     <>
@@ -152,8 +174,8 @@ export default function DashboardSidebar({
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 pt-2 shadow-[0_-8px_28px_rgba(20,38,28,0.08)] backdrop-blur-xl pb-[max(env(safe-area-inset-bottom),0.5rem)] md:hidden"
       >
-        <div className="mx-auto flex max-w-xl items-stretch justify-around gap-1">
-          {links.slice(0, 5).map(({ label, href, icon: Icon }) => {
+        <div className="mx-auto flex max-w-xl items-stretch justify-around gap-0.5">
+          {links.slice(0, 4).map(({ label, href, icon: Icon }) => {
             const active = isActive(href);
             return (
               <Link
@@ -167,12 +189,28 @@ export default function DashboardSidebar({
               >
                 {active && <span className="absolute -top-2 h-[3px] w-9 rounded-full bg-accent" />}
                 <Icon className="h-[1.3rem] w-[1.3rem]" aria-hidden="true" />
-                <span className="max-w-full truncate">{label}</span>
+                <span className="max-w-full truncate text-[0.65rem]">{label}</span>
               </Link>
             );
           })}
         </div>
       </nav>
+
+      <details ref={profileMenuRef} className="fixed right-4 top-6 z-40 md:hidden">
+        <summary aria-label="Open profile menu" className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full border-2 border-card bg-primary text-xs font-bold text-white shadow-md shadow-foreground/15 transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+          {user.photoURL ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="h-full w-full rounded-full object-cover" />
+          ) : (
+            initials || "U"
+          )}
+        </summary>
+        <div aria-label="Account options" className="absolute right-0 top-full z-[60] mt-2 w-56 rounded-2xl border border-border bg-card p-2 shadow-xl shadow-foreground/15">
+          <div className="border-b border-border px-3 py-2.5"><p className="truncate text-sm font-bold text-foreground">{displayName}</p><p className="truncate text-xs text-muted">{user.email}</p></div>
+          <Link href="/dashboard/profile" onClick={() => { if (profileMenuRef.current) profileMenuRef.current.open = false; }} className="mt-1 flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-sm font-semibold text-foreground transition hover:bg-sage focus-visible:outline-2 focus-visible:outline-primary"><FiUser className="h-4 w-4 text-primary" aria-hidden="true" />Profile</Link>
+          <button type="button" onClick={() => { if (profileMenuRef.current) profileMenuRef.current.open = false; onLogout(); }} className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold text-error transition hover:bg-soft-orange focus-visible:outline-2 focus-visible:outline-error"><FiLogOut className="h-4 w-4" aria-hidden="true" />Log out</button>
+        </div>
+      </details>
     </>
   );
 }

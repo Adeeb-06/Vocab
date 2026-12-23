@@ -8,6 +8,7 @@ import {
   FiGrid,
   FiBookOpen,
   FiRefreshCw,
+  FiBookmark,
 } from "react-icons/fi";
 
 import { auth } from "@/lib/firebase";
@@ -23,6 +24,11 @@ const dashboardLinks = [
     label: "My Lessons",
     href: "/dashboard/lessons",
     icon: FiBookOpen,
+  },
+  {
+    label: "Word List",
+    href: "/dashboard/word-list",
+    icon: FiBookmark,
   },
   {
     label: "Active Recall",

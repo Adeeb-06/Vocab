@@ -5,25 +5,10 @@ import { prisma } from "@/lib/prisma";
 import { addDhakaCalendarDays, getDhakaDateKey, isDueOnDhakaDate } from "@/lib/student/dhaka-date";
 import { getActiveRecallSessionCollection, type ActiveRecallSessionRecord } from "@/lib/student/active-recall-store";
 import type { ActiveRecallState } from "@/lib/student/active-recall";
+import { clozeDistractorTerms, clozeHint, clozeOptions } from "@/lib/student/cloze-question-utils";
 
 const CHOICE_PATTERNS = new Set(["multiple_choice", "collocation_blank", "sentence_blank"]);
 type SnapshotItem = { wordId: string; box: number; clozeIds: string[] };
-
-function normalized(value: string) {
-  return value.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-function hash(value: string) {
-  let valueHash = 2166136261;
-  for (const character of value) valueHash = Math.imul(valueHash ^ character.charCodeAt(0), 16777619);
-  return valueHash >>> 0;
-}
-
-function configuredHint(config: unknown) {
-  if (!config || typeof config !== "object" || Array.isArray(config)) return null;
-  const hint = (config as Record<string, unknown>).hint;
-  return typeof hint === "string" && hint.trim() ? hint.trim() : null;
-}
 
 function snapshotFor(records: Array<{ wordId: string; box: number; word: { clozes: Array<{ id: string }> } }>): SnapshotItem[] {
   return records.flatMap((record) => {
@@ -137,7 +122,7 @@ export async function GET(request: NextRequest) {
                   acceptedAnswers: true,
                   config: true,
                   difficultyLevel: true,
-                  sense: { select: { partOfSpeech: true } },
+                  sense: { select: { partOfSpeech: true, meaningEn: true, meaningBn: true } },
                 },
               },
             },
@@ -239,53 +224,21 @@ export async function GET(request: NextRequest) {
       const record = recordById.get(item.wordId);
       return record ? [{ item, record }] : [];
     });
-    const needsOptions = reviewRecords.some(({ item, record }) =>
-      item.clozeIds.some((id) => {
-        const cloze = record.word.clozes.find((value) => value.id === id);
-        return cloze ? CHOICE_PATTERNS.has(cloze.pattern) : false;
-      }),
-    );
-    const choicesPool = needsOptions
-      ? await prisma.wordCloze.findMany({
-          where: { isVerified: true },
-          take: 500,
-          select: { wordId: true, answerText: true, acceptedAnswers: true },
-        })
-      : [];
+    const sessionCandidates = clozeDistractorTerms(reviewRecords.map(({ record }) => ({
+      word: record.word.word,
+      senses: record.word.senses,
+      clozes: record.word.clozes,
+    })));
 
     const words = reviewRecords.map(({ item, record }) => ({
       ...record.word,
       clozes: item.clozeIds.flatMap((id) => {
         const cloze = record.word.clozes.find((value) => value.id === id);
         if (!cloze) return [];
-        const valid = new Set([cloze.answerText, ...cloze.acceptedAnswers].map(normalized));
-        const distractors = new Map<string, string>();
-        if (CHOICE_PATTERNS.has(cloze.pattern)) {
-          for (const candidate of choicesPool) {
-            if (candidate.wordId === item.wordId) continue;
-            for (const answer of [candidate.answerText, ...candidate.acceptedAnswers]) {
-              const key = normalized(answer);
-              if (key && !valid.has(key)) distractors.set(key, answer.trim());
-            }
-          }
-          for (const other of reviewRecords) {
-            if (other.item.wordId !== item.wordId && !valid.has(normalized(other.record.word.word))) {
-              distractors.set(normalized(other.record.word.word), other.record.word.word);
-            }
-          }
-        }
         const options = CHOICE_PATTERNS.has(cloze.pattern)
-          ? [cloze.answerText, ...[...distractors.values()]
-              .sort((a, b) => hash(id + a) - hash(id + b) || a.localeCompare(b)).slice(0, 3)]
-              .sort((a, b) => hash(id + a + "option") - hash(id + b + "option"))
+          ? clozeOptions(cloze.answerText, cloze.acceptedAnswers, sessionCandidates, `${session._id.toHexString()}:${id}`)
           : [];
-        const firstLetter = cloze.answerText.trim().charAt(0);
-        const hint = cloze.pattern === "meaning_blank"
-          ? configuredHint(cloze.config) ?? ([
-              cloze.sense.partOfSpeech ? "Part of speech: " + cloze.sense.partOfSpeech : null,
-              firstLetter ? "Starts with “" + firstLetter.toLocaleUpperCase() + "”" : null,
-            ].filter(Boolean).join(" · ") || null)
-          : null;
+        const hint = clozeHint(cloze.pattern, cloze.config, cloze.sense, cloze.answerText);
         return [{ id, pattern: cloze.pattern, prompt: cloze.prompt, difficultyLevel: cloze.difficultyLevel, options, hint }];
       }),
     }));

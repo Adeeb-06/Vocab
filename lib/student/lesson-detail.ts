@@ -83,6 +83,7 @@ export interface LessonResumeState {
   practiceCorrect: number;
   practiceFirstPassMisses: string[];
   practiceRetryMisses: string[];
+  practiceClearedWordIds: string[];
   practiceAnswer: string;
   practiceFeedback: boolean | null;
   synonymIndex: number;
@@ -108,6 +109,7 @@ export function createLessonResumeState(): LessonResumeState {
     practiceCorrect: 0,
     practiceFirstPassMisses: [],
     practiceRetryMisses: [],
+    practiceClearedWordIds: [],
     practiceAnswer: "",
     practiceFeedback: null,
     synonymIndex: 0,
@@ -226,6 +228,25 @@ export async function submitLessonClozeAssessment(
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.error || "Could not submit the cloze assessment.");
+  }
+
+  return data as LessonClozeAssessmentResult;
+}
+
+export async function previewLessonClozeAssessment(
+  lessonId: string,
+  answers: LessonClozeSubmission[]
+): Promise<LessonClozeAssessmentResult> {
+  const response = await fetch(`/api/student/lessons/${lessonId}/cloze/preview`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ answers }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || "Could not grade the cloze retake.");
   }
 
   return data as LessonClozeAssessmentResult;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FiArrowRight, FiCheckCircle, FiEye, FiEyeOff, FiRefreshCw } from "react-icons/fi";
+import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiEye, FiEyeOff, FiRefreshCw } from "react-icons/fi";
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
 import type { LessonClozeAssessmentResult, LessonClozeSubmission } from "@/lib/student/lesson-detail";
 
@@ -11,6 +11,7 @@ interface Props {
   submitAnswers: (answers: LessonClozeSubmission[]) => Promise<LessonClozeAssessmentResult>;
   onRestart?: () => Promise<void>;
   showRestartButton?: boolean;
+  showQuestionProgress?: boolean;
   stageLabel?: string;
   heading?: string;
   instructions?: string;
@@ -35,7 +36,7 @@ function displayPrompt(prompt: string) {
   return prompt.replace(/{{\s*(?:blank|answer|word)\s*}}|\[\s*(?:blank|answer|word)\s*\]|<\s*(?:blank|answer|word)\s*>|_{2,}/gi, "____");
 }
 
-export default function ClozeStage({ shuffleKey, words, submitAnswers, initialState, onProgress, onRestart, showRestartButton = true, stageLabel = "STAGE 4 · CLOZE CHALLENGE", heading = "Complete the sentence", instructions = "Answer each question. Your answers will be checked together when you submit the full cloze assessment.", summaryTitle = "CLOZE CHALLENGE COMPLETE", continueLabel = "Continue to lesson results", onComplete, onStepProgress }: Props) {
+export default function ClozeStage({ shuffleKey, words, submitAnswers, initialState, onProgress, onRestart, showRestartButton = true, showQuestionProgress = false, stageLabel = "STAGE 4 · CLOZE CHALLENGE", heading = "Complete the sentence", instructions = "Answer each question. Your answers will be checked together when you submit the full cloze assessment.", summaryTitle = "CLOZE CHALLENGE COMPLETE", continueLabel = "Continue to lesson results", onComplete, onStepProgress }: Props) {
   const questions = useMemo(
     () => {
       const remaining = words
@@ -69,7 +70,6 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
   );
   const [index, setIndex] = useState(() => Math.min(initialState.clozeIndex, questions.length));
   const [answer, setAnswer] = useState(initialState.clozeAnswer);
-  const [result, setResult] = useState<AnswerResult | null>(initialState.clozeResult);
   const [answers, setAnswers] = useState<AnswerResult[]>(initialState.clozeAnswers);
   const [showSummary, setShowSummary] = useState(() => questions.length > 0 && initialState.clozeIndex >= questions.length);
   const [submitting, setSubmitting] = useState(false);
@@ -96,10 +96,10 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
     }
   }
 
-  function saveAnswer() {
+  async function saveAnswer() {
     const question = questions[index];
     const submittedAnswer = answer.trim();
-    if (!question || !submittedAnswer || submitting || result) return;
+    if (!question || !submittedAnswer || submitting) return;
 
     setError("");
     const answerResult: AnswerResult = {
@@ -110,17 +110,15 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
       explanation: null,
       isCorrect: false,
     };
-    setResult(answerResult);
     setShowWordList(false);
-    onProgress({ clozeAnswer: submittedAnswer, clozeResult: answerResult });
-    void nextQuestion(answerResult);
-  }
-
-  async function nextQuestion(answerToSave: AnswerResult | null = result) {
-    if (!answerToSave) return;
-    const completedAnswers = [...answers, answerToSave];
+    const completedAnswers = [...answers];
+    completedAnswers[index] = answerResult;
 
     if (index === questions.length - 1) {
+      if (completedAnswers.length !== questions.length || completedAnswers.some((item) => !item?.answer.trim())) {
+        setError("Answer each question before submitting.");
+        return;
+      }
       setSubmitting(true);
       setError("");
       try {
@@ -142,7 +140,6 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
         setAnswers(checkedAnswers);
         setShowSummary(true);
         setIndex(questions.length);
-        setResult(null);
         setAnswer("");
         onProgress({
           clozeIndex: questions.length,
@@ -159,11 +156,37 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
     }
 
     setAnswers(completedAnswers);
-    setResult(null);
-    setAnswer("");
+    const nextIndex = index + 1;
+    const nextAnswer = completedAnswers[nextIndex]?.answer ?? "";
+    setAnswer(nextAnswer);
     setError("");
-    setIndex((current) => current + 1);
-    onProgress({ clozeIndex: index + 1, clozeAnswers: completedAnswers, clozeAnswer: "", clozeResult: null });
+    setIndex(nextIndex);
+    onProgress({ clozeIndex: nextIndex, clozeAnswers: completedAnswers, clozeAnswer: nextAnswer, clozeResult: null });
+  }
+
+  function previousQuestion() {
+    if (index <= 0 || submitting || restarting) return;
+
+    const currentQuestion = questions[index];
+    const nextAnswers = [...answers];
+    if (currentQuestion && answer.trim()) {
+      nextAnswers[index] = {
+        id: currentQuestion.id,
+        prompt: currentQuestion.prompt,
+        answer: answer.trim(),
+        correctAnswer: "",
+        explanation: null,
+        isCorrect: false,
+      };
+    }
+
+    const previousIndex = index - 1;
+    const previousAnswer = nextAnswers[previousIndex]?.answer ?? "";
+    setAnswers(nextAnswers);
+    setIndex(previousIndex);
+    setAnswer(previousAnswer);
+    setError("");
+    onProgress({ clozeIndex: previousIndex, clozeAnswers: nextAnswers, clozeAnswer: previousAnswer, clozeResult: null });
   }
 
   if (!questions.length) {
@@ -252,28 +275,38 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
       {restartError && <p role="alert" className="mt-2 text-sm text-error">{restartError}</p>}
       <div className="mt-3 sm:mt-4"><h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">{heading}</h1><p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{instructions}</p></div>
 
+      {showQuestionProgress && <div className="mt-4 rounded-xl border border-border bg-card px-3.5 py-3 sm:mt-5 sm:px-4" role="group" aria-label={`Question ${index + 1} of ${questions.length}; ${questions.length - index - 1} remaining`}>
+        <div className="mb-2 flex items-center justify-between gap-3 text-xs"><span className="font-bold tabular-nums text-foreground">Question {index + 1} <span className="font-medium text-muted">of {questions.length}</span></span><span className="font-medium tabular-nums text-muted">{questions.length - index - 1} left</span></div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-soft-green" role="progressbar" aria-label="Active Recall cloze progress" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={index + 1} aria-valuetext={`Question ${index + 1} of ${questions.length}`}>
+          <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${((index + 1) / questions.length) * 100}%` }} />
+        </div>
+      </div>}
+
       <div className={`mt-5 grid items-start gap-4 sm:mt-6 sm:gap-5 ${hasChoices ? "" : "lg:grid-cols-[minmax(0,1fr)_18rem]"}`}>
         <div className="min-w-0">
           <section className="overflow-hidden rounded-3xl border border-border bg-card shadow-[0_12px_40px_-28px_var(--primary)]">
             <div className="flex items-center justify-between gap-3 border-b border-border bg-sage/50 px-5 py-3.5 sm:px-7"><span className="text-xs font-semibold text-muted">Fill in the blank</span><span className="rounded-full bg-card px-2.5 py-1 text-[0.68rem] font-bold capitalize text-primary">{patternNames[question.pattern] ?? question.pattern.replaceAll("_", " ")}</span></div>
             <div className="p-5 sm:p-7">
               <p className="break-words text-lg font-semibold leading-8 text-foreground sm:text-xl sm:leading-9">{displayPrompt(question.prompt)}</p>
-              {question.pattern === "meaning_blank" && question.hint && <p role="note" className="mt-4 rounded-xl border border-border bg-soft-orange/45 px-4 py-3 text-sm leading-6 text-foreground"><span className="font-bold text-primary">Hint</span><span className="px-2 text-muted">·</span>{question.hint}</p>}
+              {question.hint && <p role="note" className="mt-4 rounded-xl border border-border bg-soft-orange/45 px-4 py-3 text-sm leading-6 text-foreground"><span className="font-bold text-primary">Hint</span><span className="px-2 text-muted">·</span>{question.hint}</p>}
               {hasChoices ? (
                 <div role="group" aria-label="Answer choices" className="mt-5 grid gap-2.5 sm:grid-cols-2 sm:gap-3">
                   {questionOptions.map((option, optionIndex) => {
                     const selected = answer === option;
-                    return <button key={`${question.id}-${option}`} type="button" aria-pressed={selected} disabled={result !== null || submitting || restarting} onClick={() => { setAnswer(option); onProgress({ clozeAnswer: option }); }} className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${selected ? "border-primary bg-sage text-primary ring-1 ring-primary/15" : "border-border bg-card text-foreground hover:border-primary/30 hover:bg-background"} disabled:cursor-not-allowed`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${selected ? "bg-primary text-white" : "bg-background text-muted"}`}>{String.fromCharCode(65 + optionIndex)}</span><span className="min-w-0 break-words">{option}</span></button>;
+                    return <button key={`${question.id}-${option}`} type="button" aria-pressed={selected} disabled={submitting || restarting} onClick={() => { setAnswer(option); onProgress({ clozeAnswer: option, clozeResult: null }); }} className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${selected ? "border-primary bg-sage text-primary ring-1 ring-primary/15" : "border-border bg-card text-foreground hover:border-primary/30 hover:bg-background"} disabled:cursor-not-allowed`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${selected ? "bg-primary text-white" : "bg-background text-muted"}`}>{String.fromCharCode(65 + optionIndex)}</span><span className="min-w-0 break-words">{option}</span></button>;
                   })}
                 </div>
               ) : (
-                <div className="mt-5"><label htmlFor="cloze-answer" className="mb-2 block text-sm font-semibold text-foreground">Your answer</label><input id="cloze-answer" value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ clozeAnswer: event.target.value }); }} onKeyDown={(event) => { if (event.key === "Enter" && result === null && answer.trim() && !submitting && !restarting) saveAnswer(); }} disabled={result !== null || submitting || restarting} placeholder="Type the missing word" autoComplete="off" className="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-base text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-background" /></div>
+                <div className="mt-5"><label htmlFor="cloze-answer" className="mb-2 block text-sm font-semibold text-foreground">Your answer</label><input id="cloze-answer" value={answer} onChange={(event) => { setAnswer(event.target.value); onProgress({ clozeAnswer: event.target.value, clozeResult: null }); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && !submitting && !restarting) saveAnswer(); }} disabled={submitting || restarting} placeholder="Type the missing word" autoComplete="off" className="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-base text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:bg-background" /></div>
               )}
               {error && <p role="alert" className="mt-4 rounded-xl border border-error/20 bg-error/10 px-4 py-3 text-sm leading-6 text-error">{error}</p>}
             </div>
           </section>
 
-          <button type="button" onClick={() => result ? void nextQuestion() : saveAnswer()} disabled={(!answer.trim() && !result) || submitting || restarting} aria-live="polite" className="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:mt-4">{submitting ? "Checking all answers..." : result ? error ? "Retry submission" : "Saving your answer..." : index === questions.length - 1 ? "Save & submit answers" : "Save & next question"}<FiArrowRight aria-hidden="true" /></button>
+      <div className={`mt-3 grid gap-2 sm:mt-4 ${index > 0 ? "grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]" : "grid-cols-1"}`}>
+        {index > 0 && <button type="button" onClick={previousQuestion} disabled={submitting || restarting} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground transition hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"><FiArrowLeft aria-hidden="true" />Previous</button>}
+        <button type="button" onClick={() => void saveAnswer()} disabled={!answer.trim() || submitting || restarting} aria-live="polite" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40">{submitting ? "Checking answers..." : index === questions.length - 1 ? "Submit answers" : "Next question"}<FiArrowRight aria-hidden="true" /></button>
+      </div>
         </div>
 
         {!hasChoices && <aside className="rounded-2xl border border-border bg-card p-4 sm:p-5" aria-label="Lesson word list">

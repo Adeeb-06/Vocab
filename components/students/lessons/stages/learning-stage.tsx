@@ -10,10 +10,11 @@ interface Props {
   initialIndex: number;
   onProgress: (index: number) => void;
   onComplete: () => void;
+  modal?: boolean;
   onStepProgress?: (progress: { current: number; total: number; context?: string }) => void;
 }
 
-export default function LearningStage({ words, initialIndex, onProgress, onComplete, onStepProgress }: Props) {
+export default function LearningStage({ words, initialIndex, onProgress, onComplete, modal = false, onStepProgress }: Props) {
   const [index, setIndex] = useState(() =>
     words.length ? Math.min(Math.max(initialIndex, 0), words.length - 1) : 0
   );
@@ -97,7 +98,7 @@ export default function LearningStage({ words, initialIndex, onProgress, onCompl
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl pb-28 sm:pb-2">
+    <div className={`mx-auto w-full max-w-3xl ${modal ? "pb-2" : "pb-28 sm:pb-2"}`}>
       <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_12px_40px_-28px_var(--primary)] sm:rounded-[1.6rem]">
         <div className="px-3 pb-3 pt-3 sm:px-9 sm:pb-8 sm:pt-8">
           <div className="flex items-start justify-between gap-3 sm:gap-4">
@@ -175,16 +176,16 @@ export default function LearningStage({ words, initialIndex, onProgress, onCompl
         </div>
       </article>
 
-      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-y border-border bg-background/95 px-3 py-2 shadow-[0_-8px_24px_rgba(20,38,28,0.08)] backdrop-blur-md sm:static sm:mt-5 sm:flex sm:justify-between sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none">
-        <div className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)] gap-2 sm:mx-0 sm:flex sm:justify-between sm:gap-3">
-        <button
+      <div className={modal ? "mt-3 flex justify-end border-t border-border bg-card px-0 py-3" : "fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-y border-border bg-background/95 px-3 py-2 shadow-[0_-8px_24px_rgba(20,38,28,0.08)] backdrop-blur-md sm:static sm:mt-5 sm:flex sm:justify-between sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none"}>
+        <div className={modal ? `grid w-full ${index === 0 ? "grid-cols-1" : "grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)]"} gap-2` : "mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)] gap-2 sm:mx-0 sm:flex sm:justify-between sm:gap-3"}>
+        {(!modal || index > 0) && <button
           type="button"
           disabled={index === 0}
           onClick={() => goToWord(index - 1)}
           className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-3 text-[0.82rem] font-semibold text-foreground transition hover:bg-sage disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-12 sm:min-w-32 sm:gap-2 sm:px-4 sm:text-sm"
         >
           <FiArrowLeft aria-hidden="true" /> Previous
-        </button>
+        </button>}
         <button
           type="button"
           onClick={finishOrContinue}

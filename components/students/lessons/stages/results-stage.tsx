@@ -13,6 +13,7 @@ interface Props {
   synonymCorrect: number;
   synonymTotal: number;
   saving: boolean;
+  finishLabel?: string;
   onFinish: () => void;
 }
 
@@ -27,6 +28,7 @@ export default function ResultsStage({
   synonymCorrect,
   synonymTotal,
   saving,
+  finishLabel = "Complete lesson",
   onFinish,
 }: Props) {
   const correct = practiceCorrect + synonymCorrect + clozeCorrect;
@@ -88,7 +90,7 @@ export default function ResultsStage({
         </section>
       </div>
 
-      <button type="button" onClick={onFinish} disabled={saving} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm shadow-primary/10 transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60">{saving ? "Saving your progress..." : "Complete lesson"}<FiCheck className="h-4 w-4" aria-hidden="true" /></button>
+      <button type="button" onClick={onFinish} disabled={saving} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm shadow-primary/10 transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60">{saving ? "Saving your progress..." : finishLabel}<FiCheck className="h-4 w-4" aria-hidden="true" /></button>
     </div>
   );
 }
