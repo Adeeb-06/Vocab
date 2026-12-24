@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import type { User } from "firebase/auth";
@@ -78,19 +79,25 @@ export default function DashboardSidebar({
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-14 items-center justify-between border-b border-border px-2 pb-4 md:justify-center md:px-0 lg:justify-between lg:px-2">
+        <div className="flex h-16 items-center justify-between border-b border-border px-2 py-2 md:h-14 md:justify-center md:px-0 md:py-0 lg:justify-between lg:px-2">
           <Link
             href={homeHref}
             onClick={onClose}
             aria-label="Memora home"
-            className="group flex items-center gap-2.5"
+            className="group flex h-10 min-w-0 items-center"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-white shadow-sm shadow-primary/20 transition-transform group-hover:scale-105">
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-white shadow-sm shadow-primary/20 transition-transform group-hover:scale-105 md:flex lg:hidden">
               <FiBookOpen className="h-5 w-5" aria-hidden="true" />
             </span>
-            <span className="text-[1.35rem] font-bold tracking-[-0.045em] text-primary md:hidden lg:inline">
-              memora
-            </span>
+            <Image
+              src="/logoMAIN.png"
+              alt="Kairos"
+              width={827}
+              height={215}
+              priority
+              sizes="(min-width: 1024px) 174px, 164px"
+              className="h-12 w-48 max-w-full object-contain md:hidden lg:block lg:w-[196px]"
+            />
           </Link>
           <button
             type="button"

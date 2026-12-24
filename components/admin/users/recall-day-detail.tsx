@@ -8,7 +8,7 @@ import { fetchAdminRecallDayDetail } from "@/lib/admin/users";
 
 function dayLabel(value: string) { return new Intl.DateTimeFormat("en-BD", { dateStyle: "full", timeZone: "Asia/Dhaka" }).format(new Date(`${value}T12:00:00.000Z`)); }
 export default function RecallDayDetail({ userId, dateKey }: { userId: string; dateKey: string }) {
-  const query = useQuery({ queryKey: ["admin", "student", userId, "recall-day", dateKey], queryFn: () => fetchAdminRecallDayDetail(userId, dateKey) });
+  const query = useQuery({ queryKey: ["admin", "student", userId, "recall-day", dateKey], queryFn: () => fetchAdminRecallDayDetail(userId, dateKey), refetchInterval: 15_000, refetchIntervalInBackground: false, refetchOnWindowFocus: true, refetchOnMount: "always" });
   if (query.isPending) return <div className="mx-auto max-w-4xl rounded-3xl border border-border bg-card"><MemoraLoader label="Loading review answers" className="py-24" /></div>;
   if (query.isError) return <section role="alert" className="mx-auto max-w-3xl rounded-3xl border border-error/20 bg-card p-6 text-center"><p className="font-bold text-error">Could not load this review day.</p><p className="mt-1 text-sm text-muted">{query.error.message}</p><button onClick={() => query.refetch()} className="mt-4 min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-white">Try again</button></section>;
   const data = query.data;

@@ -33,7 +33,11 @@ export default function StudentsDirectory() {
     queryKey: ["admin", "students", page, search],
     queryFn: () => fetchAdminStudents({ page, search }),
     placeholderData: keepPreviousData,
-    staleTime: 30_000,
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
 
   return (
@@ -43,7 +47,7 @@ export default function StudentsDirectory() {
           <Link href="/admin/dashboard" className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg pr-2 text-xs font-semibold text-muted transition hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"><FiArrowLeft aria-hidden="true" />Admin home</Link>
           <p className="text-xs font-bold uppercase tracking-[0.15em] text-primary">Learning community</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Students</h1>
-          <p className="mt-1 text-sm text-muted">Find a student and review their learning progress.</p>
+          <p className="mt-1 text-sm text-muted">Find a student and review their learning progress. Live refresh every 15 seconds.</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:min-w-72 sm:gap-3">
           <div className="rounded-2xl border border-border bg-card px-3 py-3 sm:px-4"><div className="flex items-center gap-2 text-xs font-semibold text-muted"><FiUsers className="text-primary" aria-hidden="true" />Students</div><p className="mt-1 text-xl font-bold tabular-nums text-foreground">{query.data?.summary.totalStudents ?? "—"}</p></div>

@@ -12,7 +12,7 @@ function Breakdown({ label, value }: { label: string; value: { correct: number; 
 
 export default function LessonResultsPage({ userId }: { userId: string }) {
   const [page, setPage] = useState(1);
-  const query = useQuery({ queryKey: ["admin", "student", userId, "lesson-results", page], queryFn: () => fetchAdminLessonResults(userId, page), placeholderData: keepPreviousData });
+  const query = useQuery({ queryKey: ["admin", "student", userId, "lesson-results", page], queryFn: () => fetchAdminLessonResults(userId, page), placeholderData: keepPreviousData, refetchInterval: 15_000, refetchIntervalInBackground: false, refetchOnWindowFocus: true, refetchOnMount: "always" });
   if (query.isPending) return <div className="mx-auto max-w-5xl rounded-3xl border border-border bg-card"><MemoraLoader label="Loading lesson results" className="py-24" /></div>;
   if (query.isError) return <div role="alert" className="mx-auto max-w-3xl rounded-3xl border border-error/20 bg-card p-6 text-center"><p className="font-bold text-error">Could not load lesson results.</p><p className="mt-1 text-sm text-muted">{query.error.message}</p><button onClick={() => query.refetch()} className="mt-4 min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-white">Try again</button></div>;
   const { student, results, pagination } = query.data;

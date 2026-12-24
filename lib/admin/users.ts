@@ -78,6 +78,15 @@ export interface AdminLessonResultsResponse {
 
 export interface AdminRecallResultsResponse {
   student: { id: string; name: string };
+  currentSession: null | {
+    dateKey: string;
+    status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+    wordCount: number;
+    startedAt: string | null;
+    completedAt: string | null;
+    updatedAt: string;
+  };
+  upcomingSessions: Array<{ dateKey: string; wordCount: number; status: "LOCKED" }>;
   sessions: Array<{ dateKey: string; questionCount: number; correctCount: number; accuracy: number; completedAt: string }>;
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 }
@@ -108,21 +117,21 @@ async function parseResponse<T>(response: Response): Promise<T> {
 
 export async function fetchAdminStudents(params: { page: number; search: string }): Promise<AdminStudentsResponse> {
   const searchParams = new URLSearchParams({ page: String(params.page), pageSize: "20", search: params.search });
-  return parseResponse(await fetch(`/api/admin/users?${searchParams}`, { credentials: "include" }));
+  return parseResponse(await fetch(`/api/admin/users?${searchParams}`, { credentials: "include", cache: "no-store" }));
 }
 
 export async function fetchAdminStudentProfile(userId: string): Promise<AdminStudentProfile> {
-  return parseResponse(await fetch(`/api/admin/users/${userId}`, { credentials: "include" }));
+  return parseResponse(await fetch(`/api/admin/users/${userId}`, { credentials: "include", cache: "no-store" }));
 }
 
 export async function fetchAdminLessonResults(userId: string, page: number): Promise<AdminLessonResultsResponse> {
-  return parseResponse(await fetch(`/api/admin/users/${userId}/lesson-results?page=${page}`, { credentials: "include" }));
+  return parseResponse(await fetch(`/api/admin/users/${userId}/lesson-results?page=${page}`, { credentials: "include", cache: "no-store" }));
 }
 
 export async function fetchAdminRecallResults(userId: string, page: number): Promise<AdminRecallResultsResponse> {
-  return parseResponse(await fetch(`/api/admin/users/${userId}/recall-results?page=${page}`, { credentials: "include" }));
+  return parseResponse(await fetch(`/api/admin/users/${userId}/recall-results?page=${page}`, { credentials: "include", cache: "no-store" }));
 }
 
 export async function fetchAdminRecallDayDetail(userId: string, dateKey: string): Promise<AdminRecallDayDetail> {
-  return parseResponse(await fetch(`/api/admin/users/${userId}/recall-results/${dateKey}`, { credentials: "include" }));
+  return parseResponse(await fetch(`/api/admin/users/${userId}/recall-results/${dateKey}`, { credentials: "include", cache: "no-store" }));
 }
