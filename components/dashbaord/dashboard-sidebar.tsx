@@ -84,19 +84,19 @@ export default function DashboardSidebar({
             href={homeHref}
             onClick={onClose}
             aria-label="Memora home"
-            className="group flex h-10 min-w-0 items-center"
+            className="group flex h-14 min-w-0 items-center lg:h-16"
           >
             <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-white shadow-sm shadow-primary/20 transition-transform group-hover:scale-105 md:flex lg:hidden">
               <FiBookOpen className="h-5 w-5" aria-hidden="true" />
             </span>
             <Image
-              src="/logoMAIN.png"
+              src="/logo-trimmed.png"
               alt="Kairos"
               width={827}
               height={215}
               priority
-              sizes="(min-width: 1024px) 174px, 164px"
-              className="h-12 w-48 max-w-full object-contain md:hidden lg:block lg:w-[196px]"
+              sizes="(min-width: 1024px) 224px, 208px"
+              className="h-auto w-full max-w-56 object-contain md:hidden lg:block"
             />
           </Link>
           <button

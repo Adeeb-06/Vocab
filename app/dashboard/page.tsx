@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import { FiArrowRight, FiBookOpen, FiCalendar, FiCheck, FiCheckCircle, FiClock, FiLock, FiRefreshCw, FiTarget } from "react-icons/fi";
 import { fetchActiveRecallSession } from "@/lib/student/active-recall";
@@ -15,6 +16,12 @@ function minuteLabel(seconds: number) {
   if (seconds <= 0) return "0 min";
   const minutes = Math.floor(seconds / 60);
   return minutes === 0 ? "<1 min" : `${minutes} min`;
+}
+
+function compactMinuteLabel(seconds: number) {
+  if (seconds <= 0) return "0m";
+  const minutes = Math.floor(seconds / 60);
+  return minutes === 0 ? "<1m" : `${minutes}m`;
 }
 
 function dayLabel(dateKey: string) {
@@ -133,11 +140,15 @@ function LearningStats({ stats, completedCount, totalLessons, recallAccuracy }: 
       </div>
       <div className="mt-4 border-t border-border pt-3 sm:mt-5 sm:pt-4">
         <div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-foreground sm:text-sm">Study time</h3><span className="text-[0.62rem] text-muted sm:text-xs">Minutes each day</span></div>
-        <div aria-label="Study time by day for the last seven days" className="grid h-[5.75rem] grid-cols-7 items-end gap-2 px-1 sm:h-28 sm:gap-3">
+        <div aria-label="Study time by day for the last seven days" className="grid h-28 grid-cols-7 items-end gap-2 px-1 sm:h-36 sm:gap-3">
           {activity.map((day, index) => {
-            const height = day.learningSeconds > 0 ? Math.max(12, (day.learningSeconds / (maxSeconds || 1)) * 100) : 4;
+            const height = day.learningSeconds > 0 ? Math.max(8, (day.learningSeconds / (maxSeconds || 1)) * 66) : 4;
             const isToday = index === activity.length - 1;
-            return <div key={day.dateKey} className="flex h-full min-w-0 flex-col items-center justify-end gap-1" title={`${dayLabel(day.dateKey)}: ${minuteLabel(day.learningSeconds)}`}><div className={`w-full max-w-8 rounded-t-md transition-[height] ${day.learningSeconds > 0 ? isToday ? "bg-accent" : "bg-primary/75" : "bg-soft-green/55"}`} style={{ height: `${height}%` }} /><span className={`text-[0.62rem] font-semibold sm:text-xs ${isToday ? "text-primary" : "text-muted"}`}>{dayLabel(day.dateKey)}</span></div>;
+            return <div key={day.dateKey} className="flex h-full min-w-0 flex-col items-center justify-end gap-1" title={`${dayLabel(day.dateKey)}: ${minuteLabel(day.learningSeconds)}`}>
+              <span className={`min-h-3 text-[0.55rem] font-semibold leading-none tabular-nums sm:text-[0.65rem] ${day.learningSeconds > 0 ? "text-foreground" : "text-muted"}`}>{compactMinuteLabel(day.learningSeconds)}</span>
+              <div className={`w-full max-w-8 shrink-0 rounded-t-md transition-[height] ${day.learningSeconds > 0 ? isToday ? "bg-accent" : "bg-primary/75" : "bg-soft-green/55"}`} style={{ height: `${height}%` }} />
+              <span className={`text-[0.62rem] font-semibold sm:text-xs ${isToday ? "text-primary" : "text-muted"}`}>{dayLabel(day.dateKey)}</span>
+            </div>;
           })}
         </div>
         {!activity.length && <p className="mt-2 text-center text-xs text-muted">Your study time will appear here as you learn.</p>}
@@ -200,9 +211,24 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 pb-2 sm:space-y-6 lg:space-y-7">
-      <header className="flex items-end justify-between gap-3">
-        <div className="min-w-0"><p className="text-[0.62rem] font-bold uppercase tracking-[0.15em] text-primary sm:text-xs">Your learning space</p><h1 className="mt-1 text-[1.55rem] font-bold leading-tight tracking-tight text-foreground sm:mt-1.5 sm:text-3xl">Welcome back, {greetingName}<span className="ml-1 text-accent" aria-hidden="true">✦</span></h1><p className="mt-1 text-xs text-muted sm:mt-2 sm:text-sm">A little progress each day leads to big results.</p></div>
-        <span className="mb-0.5 shrink-0 rounded-full border border-border bg-card px-2.5 py-1.5 text-[0.65rem] font-semibold tabular-nums text-muted sm:px-3.5 sm:text-xs">{lessons.length} lessons</span>
+      <header className="flex items-start justify-between gap-3 pr-12 md:items-end md:pr-0">
+        <div className="min-w-0 flex-1">
+          <div className="mb-5 flex h-9 items-center justify-between gap-2 md:hidden">
+            <Image src="/logo-trimmed.png" alt="Kairos" width={827} height={215} priority sizes="128px" className="h-auto w-32 max-w-[50%] shrink-0 object-contain object-left" />
+            <span className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full border border-accent/30 bg-soft-orange px-2 text-[0.65rem] font-semibold text-foreground">
+              <span aria-hidden="true" className="text-accent">🔥</span>
+              {statsQuery.data?.currentStreak ? `${statsQuery.data.currentStreak} day streak` : "Start a streak"}
+            </span>
+          </div>
+          <p className="hidden text-[0.62rem] font-bold uppercase tracking-[0.15em] text-primary sm:text-xs md:block">Your learning space</p>
+          <h1 className="mt-1 text-[1.8rem] font-bold leading-[1.12] tracking-tight text-foreground sm:mt-1.5 sm:text-3xl">Welcome back, {greetingName}<span className="ml-1 text-accent" aria-hidden="true">✦</span></h1>
+          <div className="mt-1 flex items-center justify-between gap-2 sm:mt-2 md:hidden">
+            <p className="min-w-0 text-sm leading-snug text-muted">Ready for your next lesson?</p>
+            <span className="shrink-0 rounded-full border border-border bg-card px-2 py-1 text-[0.62rem] font-semibold tabular-nums text-muted">{lessons.length} lessons</span>
+          </div>
+          <p className="mt-1 hidden text-xs text-muted sm:mt-2 sm:text-sm md:block">A little progress each day leads to big results.</p>
+        </div>
+        <span className="mb-0.5 hidden shrink-0 rounded-full border border-border bg-card px-2.5 py-1.5 text-[0.65rem] font-semibold tabular-nums text-muted sm:px-3.5 sm:text-xs md:inline-flex">{lessons.length} lessons</span>
       </header>
 
       {lessonsQuery.isLoading ? <div className="space-y-3"><div className="h-48 animate-pulse rounded-3xl bg-soft-green sm:h-56" /><div className="h-28 animate-pulse rounded-3xl bg-soft-green" /><div className="h-72 animate-pulse rounded-3xl bg-soft-green" /></div> : lessonsQuery.isError ? <section className="rounded-2xl border border-error/20 bg-card p-5 text-sm text-error" role="alert">Couldn&apos;t load your learning overview. Visit <Link className="font-semibold underline" href="/dashboard/lessons">My Lessons</Link> to try again.</section> : <>
