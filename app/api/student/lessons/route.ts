@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, connection } from "next/server";
 import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getActiveRecallBacklogDays, requiresActiveRecallBeforeLesson } from "@/lib/student/active-recall-gate";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -8,7 +9,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
-    const lessons = await prisma.lesson.findMany({
+    const [lessons, recallBacklogDays] = await Promise.all([prisma.lesson.findMany({
       where: {
         status: "PUBLISHED",
       },
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
         programMembership: {
           select: {
             order: true,
-            program: { select: { id: true, title: true, description: true, createdAt: true } },
+            program: { select: { id: true, title: true, description: true, createdAt: true, megaExam: { select: { id: true, title: true, status: true } } } },
           },
         },
         _count: { select: { items: true } },
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
           select: { status: true, score: true, lessonState: true, startedAt: true, completedAt: true },
         },
       },
-    });
+    }), getActiveRecallBacklogDays(auth.user.id)]);
 
     type LessonItem = {
       id: string;
@@ -48,6 +49,8 @@ export async function GET(request: NextRequest) {
       isCompleted: boolean;
       isUnlocked: boolean;
       isCurrent: boolean;
+      requiresRecall: boolean;
+      recallBacklogDays: number;
       sequence: number;
     };
     type Collection = {
@@ -56,6 +59,7 @@ export async function GET(request: NextRequest) {
       description: string | null;
       kind: "PROGRAM" | "WORD_LIST";
       createdAt: Date;
+      megaExam: { id: string; title: string } | null;
       lessons: LessonItem[];
     };
 
@@ -73,6 +77,9 @@ export async function GET(request: NextRequest) {
           description: membership?.program.description ?? lesson.wordList.description,
           kind,
           createdAt: membership?.program.createdAt ?? lesson.wordList.createdAt,
+          megaExam: membership?.program.megaExam?.status === "READY"
+            ? { id: membership.program.megaExam.id, title: membership.program.megaExam.title }
+            : null,
           lessons: [],
         });
       }
@@ -104,6 +111,8 @@ export async function GET(request: NextRequest) {
         isCompleted: progress?.status === "COMPLETED",
         isUnlocked,
         isCurrent: isUnlocked && lessonStatus !== "COMPLETED",
+        requiresRecall: isUnlocked && requiresActiveRecallBeforeLesson(recallBacklogDays, lessonStatus),
+        recallBacklogDays,
         sequence: membership?.order ?? lesson.lessonNumber,
       });
       wordListPreviousStatus.set(lesson.wordListId, lessonStatus);
@@ -117,6 +126,7 @@ export async function GET(request: NextRequest) {
           if (collection.kind === "PROGRAM") {
             lesson.isUnlocked = index === 0 || collection.lessons[index - 1]?.isCompleted === true;
             lesson.isCurrent = lesson.isUnlocked && !lesson.isCompleted;
+            lesson.requiresRecall = lesson.isUnlocked && requiresActiveRecallBeforeLesson(recallBacklogDays, lesson.status);
           }
         });
         const completedLessons = collection.lessons.filter((lesson) => lesson.isCompleted).length;

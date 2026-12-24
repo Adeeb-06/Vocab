@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { FiArrowRight, FiBookOpen, FiCheck, FiPlay } from "react-icons/fi";
 import type { StudentLesson } from "@/lib/student/lessons";
+import RecallGateButton from "./recall-gate-button";
 
 interface ContinueLearningCardProps {
   lesson: StudentLesson;
@@ -108,13 +108,15 @@ export default function ContinueLearningCard({
             </div>
           </div>
         </div>
-        <Link
+        <RecallGateButton
           href={`/dashboard/lessons/${lesson.id}`}
+          blocked={lesson.requiresRecall}
+          backlogDays={lesson.recallBacklogDays}
           className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-card px-5 text-sm font-bold text-primary shadow-sm transition hover:bg-soft-orange focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-12 sm:w-auto sm:min-w-48 sm:text-sm"
         >
           {actionLabel}
           <FiArrowRight className="h-4 w-4 text-accent" aria-hidden="true" />
-        </Link>
+        </RecallGateButton>
       </div>
     </section>
   );

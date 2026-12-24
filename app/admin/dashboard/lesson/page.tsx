@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 
 import CreateLessonForm from "@/components/admin/lessons/CreateLessonFrom";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 import type { AdminLesson, LessonOptionsResponse } from "@/lib/admin/lesson";
 
 // ----------------------------------
@@ -505,12 +506,7 @@ export default function LessonsPage() {
 
       {/* Loading State */}
       {isLoading && (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white py-16 text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-gray-500" />
-          <p className="mt-3 text-sm font-medium text-gray-600">
-            Loading lessons...
-          </p>
-        </div>
+        <div className="rounded-2xl border border-border bg-card"><MemoraLoader label="Loading lessons" className="py-16" /></div>
       )}
 
       {/* Error State */}
@@ -663,8 +659,7 @@ export default function LessonsPage() {
                       >
                         {isToggling ? (
                           <>
-                            <Loader2 size={13} className="animate-spin" />
-                            <span>Updating...</span>
+                            <MemoraLoader size="sm" compact label="Updating lesson" />
                           </>
                         ) : lesson.status === "PUBLISHED" ? (
                           <span>Revert to Draft</span>

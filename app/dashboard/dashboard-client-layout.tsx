@@ -13,6 +13,7 @@ import {
 
 import { auth } from "@/lib/firebase";
 import DashboardSidebar from "@/components/dashbaord/dashboard-sidebar";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 const dashboardLinks = [
   {
@@ -74,17 +75,8 @@ export default function DashboardLayout({
   }
 
   if (loading || !user) {
-    return null;
+    return <MemoraLoader fullScreen label="Loading your learning space" />;
   }
-
-  const displayName = user.displayName || "User";
-
-  const initials = displayName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
 
   return (
     <div className="min-h-screen bg-background text-foreground">

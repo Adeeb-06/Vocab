@@ -1,0 +1,23 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiChevronRight, FiRefreshCw } from "react-icons/fi";
+import { MemoraLoader } from "@/components/ui/memora-loader";
+import { fetchAdminRecallResults } from "@/lib/admin/users";
+
+function formatDate(value: string) { return new Intl.DateTimeFormat("en-BD", { dateStyle: "full", timeZone: "Asia/Dhaka" }).format(new Date(`${value}T12:00:00.000Z`)); }
+export default function RecallResultsPage({ userId }: { userId: string }) {
+  const [page, setPage] = useState(1);
+  const query = useQuery({ queryKey: ["admin", "student", userId, "recall-results", page], queryFn: () => fetchAdminRecallResults(userId, page), placeholderData: keepPreviousData });
+  if (query.isPending) return <div className="mx-auto max-w-5xl rounded-3xl border border-border bg-card"><MemoraLoader label="Loading active recall results" className="py-24" /></div>;
+  if (query.isError) return <div role="alert" className="mx-auto max-w-3xl rounded-3xl border border-error/20 bg-card p-6 text-center"><p className="font-bold text-error">Could not load active recall results.</p><p className="mt-1 text-sm text-muted">{query.error.message}</p><button onClick={() => query.refetch()} className="mt-4 min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-white">Try again</button></div>;
+  const { student, sessions, pagination } = query.data;
+  return <main className="mx-auto max-w-5xl space-y-4 pb-6">
+    <Link href={`/admin/dashboard/users/${userId}`} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><FiArrowLeft />Student profile</Link>
+    <header className="flex flex-wrap items-end justify-between gap-3 rounded-3xl border border-border bg-card p-4 sm:p-6"><div><p className="text-xs font-bold uppercase tracking-[.14em] text-primary">Review history · {student.name}</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Active recall results</h1><p className="mt-1 max-w-2xl text-sm text-muted">Answer records are grouped by Dhaka review date. Open a day to inspect each response.</p></div><span className="rounded-full bg-sage px-3 py-1.5 text-sm font-bold text-primary">{pagination.total} review days</span></header>
+    {sessions.length ? <div className="space-y-3">{sessions.map((session) => <Link key={session.dateKey} href={`/admin/dashboard/users/${userId}/recall-results/${session.dateKey}`} className="group flex min-h-24 items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4 transition hover:border-primary/30 hover:bg-sage/30 sm:rounded-3xl sm:p-5"><div className="flex min-w-0 items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sage text-primary"><FiRefreshCw /></span><div className="min-w-0"><h2 className="font-bold text-foreground">{formatDate(session.dateKey)}</h2><p className="mt-1 text-xs text-muted">{session.questionCount} questions · {session.correctCount} correct</p></div></div><div className="flex shrink-0 items-center gap-2"><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold tabular-nums ${session.accuracy >= 70 ? "bg-soft-green text-primary" : "bg-soft-orange text-foreground"}`}><FiCheckCircle />{session.accuracy}%</span><FiChevronRight className="text-muted transition group-hover:translate-x-0.5 group-hover:text-primary" /></div></Link>)}</div> : <div className="rounded-3xl border border-border bg-card px-5 py-14 text-center"><FiRefreshCw className="mx-auto h-8 w-8 text-muted" /><h2 className="mt-3 font-bold text-foreground">No active recall results yet</h2><p className="mt-1 text-sm text-muted">Saved recall answers will appear here, grouped by day.</p></div>}
+    {pagination.totalPages > 1 && <nav aria-label="Active recall result pages" className="flex items-center justify-between rounded-2xl border border-border bg-card p-3"><span className="text-xs text-muted">Page {page} of {pagination.totalPages}</span><div className="flex gap-2"><button disabled={page <= 1 || query.isFetching} onClick={() => setPage((value) => value - 1)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-border px-3 text-sm font-semibold text-foreground disabled:opacity-40"><FiArrowLeft />Previous</button><button disabled={page >= pagination.totalPages || query.isFetching} onClick={() => setPage((value) => value + 1)} className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-primary px-3 text-sm font-semibold text-white disabled:opacity-40">Next<FiArrowRight /></button></div></nav>}
+  </main>;
+}

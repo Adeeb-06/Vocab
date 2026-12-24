@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getActiveRecallBacklogDays, requiresActiveRecallBeforeLesson } from "@/lib/student/active-recall-gate";
 
 export async function getAccessibleLesson(
   userId: string,
@@ -80,6 +81,18 @@ export async function getAccessibleLesson(
         error: "Complete the previous lesson to unlock this lesson.",
       };
     }
+  }
+
+  const lessonStatus = currentProgress?.status ?? "NOT_STARTED";
+  if (lessonStatus === "NOT_STARTED" && requiresActiveRecallBeforeLesson(
+    await getActiveRecallBacklogDays(userId),
+    lessonStatus,
+  )) {
+    return {
+      ok: false as const,
+      status: 403,
+      error: "Complete an active recall session before starting your next lesson.",
+    };
   }
 
   return {

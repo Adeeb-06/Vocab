@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useMemo, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FiArrowDown,
@@ -18,6 +19,7 @@ import {
   saveAdminProgram,
   type AvailableProgramLesson,
 } from "@/lib/admin/program";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 export default function ProgramsManager() {
   const queryClient = useQueryClient();
@@ -230,9 +232,7 @@ export default function ProgramsManager() {
                 aria-label="Published lessons"
               >
                 {isLoading ? (
-                  <p className="p-4 text-sm text-muted">
-                    Loading published lessons…
-                  </p>
+                  <MemoraLoader size="sm" compact label="Loading published lessons" className="py-4" />
                 ) : filteredChoices.length === 0 ? (
                   <p className="p-4 text-sm text-muted">
                     {choices.length
@@ -411,6 +411,15 @@ export default function ProgramsManager() {
                     Edit
                   </button>
                 </div>
+                <Link
+                  href={`/admin/dashboard/programs/${program.id}/mega-exam`}
+                  className="mt-3 flex min-h-11 items-center justify-between rounded-xl border border-primary/15 bg-sage/60 px-3.5 text-sm font-semibold text-primary transition hover:border-primary/30 hover:bg-sage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span>{program.megaExam ? "Edit mega exam" : "Create mega exam"}</span>
+                  <span className="text-xs font-medium text-muted">
+                    {program.megaExam ? `${program.megaExam.status === "DRAFT" ? "Draft" : "Ready"} · ${program.megaExam.questions.length} questions` : "Set questions"}
+                  </span>
+                </Link>
                 <ol className="mt-3 space-y-1.5 border-t border-border pt-3">
                  {(program.lessons ?? []).map(({ lesson }, index) => (
                     <li

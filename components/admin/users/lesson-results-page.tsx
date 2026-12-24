@@ -1,0 +1,28 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { FiArrowLeft, FiArrowRight, FiBookOpen, FiCheckCircle } from "react-icons/fi";
+import { MemoraLoader } from "@/components/ui/memora-loader";
+import { fetchAdminLessonResults } from "@/lib/admin/users";
+
+function when(value: string | null) { return value ? new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeZone: "Asia/Dhaka" }).format(new Date(value)) : "Completion date unavailable"; }
+function Breakdown({ label, value }: { label: string; value: { correct: number; total: number } | null }) { return <div className="rounded-xl bg-background px-3 py-2.5"><p className="text-xs text-muted">{label}</p><p className="mt-1 text-sm font-bold tabular-nums text-foreground">{value ? `${value.correct} / ${value.total}` : "Not recorded"}</p></div>; }
+
+export default function LessonResultsPage({ userId }: { userId: string }) {
+  const [page, setPage] = useState(1);
+  const query = useQuery({ queryKey: ["admin", "student", userId, "lesson-results", page], queryFn: () => fetchAdminLessonResults(userId, page), placeholderData: keepPreviousData });
+  if (query.isPending) return <div className="mx-auto max-w-5xl rounded-3xl border border-border bg-card"><MemoraLoader label="Loading lesson results" className="py-24" /></div>;
+  if (query.isError) return <div role="alert" className="mx-auto max-w-3xl rounded-3xl border border-error/20 bg-card p-6 text-center"><p className="font-bold text-error">Could not load lesson results.</p><p className="mt-1 text-sm text-muted">{query.error.message}</p><button onClick={() => query.refetch()} className="mt-4 min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-white">Try again</button></div>;
+  const { student, results, pagination } = query.data;
+  return <main className="mx-auto max-w-5xl space-y-4 pb-6">
+    <Link href={`/admin/dashboard/users/${userId}`} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><FiArrowLeft />Student profile</Link>
+    <header className="flex flex-wrap items-end justify-between gap-3 rounded-3xl border border-border bg-card p-4 sm:p-6"><div><p className="text-xs font-bold uppercase tracking-[.14em] text-primary">Learning history · {student.name}</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Lesson results</h1><p className="mt-1 text-sm text-muted">Every completed lesson and its saved stage breakdown.</p></div><span className="rounded-full bg-sage px-3 py-1.5 text-sm font-bold text-primary">{pagination.total} completed</span></header>
+    {results.length ? <div className="space-y-3">{results.map((result) => <article key={result.id} className="rounded-2xl border border-border bg-card p-4 sm:rounded-3xl sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage text-primary"><FiBookOpen /></span><div className="min-w-0"><p className="text-xs font-semibold text-muted">{result.collectionTitle} · Lesson {result.lessonNumber}</p><h2 className="mt-0.5 text-base font-bold text-foreground sm:text-lg">{result.title}</h2><p className="mt-1 text-xs text-muted">Completed {when(result.completedAt)}</p></div></div><div className="rounded-xl bg-soft-green px-3 py-2 text-right"><p className="text-[0.65rem] font-semibold text-primary">Overall score</p><p className="text-lg font-bold tabular-nums text-primary">{result.score === null ? "—" : `${Math.round(result.score)}%`}</p></div></div>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3"><Breakdown label="Word practice" value={result.practice} /><Breakdown label="Word connections" value={result.connections} /><Breakdown label="Cloze challenge" value={result.cloze} /></div>
+      {(result.reviewWords.length > 0 || result.extraCareWords.length > 0) && <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-3 text-xs"><span className="inline-flex items-center gap-1.5 text-muted"><FiCheckCircle className="text-primary" />Practice review: <b className="text-foreground">{result.reviewWords.length ? result.reviewWords.join(", ") : "None"}</b></span>{result.extraCareWords.length > 0 && <span className="text-muted">Extra cloze care: <b className="text-foreground">{result.extraCareWords.join(", ")}</b></span>}</div>}
+    </article>)}</div> : <div className="rounded-3xl border border-border bg-card px-5 py-14 text-center"><FiBookOpen className="mx-auto h-8 w-8 text-muted" /><h2 className="mt-3 font-bold text-foreground">No completed lessons yet</h2><p className="mt-1 text-sm text-muted">Completed lesson results will appear here.</p></div>}
+    {pagination.totalPages > 1 && <nav aria-label="Lesson result pages" className="flex items-center justify-between rounded-2xl border border-border bg-card p-3"><span className="text-xs text-muted">Page {page} of {pagination.totalPages}</span><div className="flex gap-2"><button disabled={page <= 1 || query.isFetching} onClick={() => setPage((value) => value - 1)} className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-border px-3 text-sm font-semibold text-foreground disabled:opacity-40"><FiArrowLeft />Previous</button><button disabled={page >= pagination.totalPages || query.isFetching} onClick={() => setPage((value) => value + 1)} className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-primary px-3 text-sm font-semibold text-white disabled:opacity-40">Next<FiArrowRight /></button></div></nav>}
+  </main>;
+}

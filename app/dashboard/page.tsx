@@ -6,6 +6,7 @@ import { FiArrowRight, FiBookOpen, FiCalendar, FiCheck, FiCheckCircle, FiClock, 
 import { fetchActiveRecallSession } from "@/lib/student/active-recall";
 import { fetchStudentDashboardStats, type StudentDashboardStats } from "@/lib/student/dashboard";
 import { fetchStudentLessons, type StudentLesson } from "@/lib/student/lessons";
+import RecallGateButton from "@/components/students/lessons/recall-gate-button";
 
 const lessonStages = ["Learning", "Practice", "Synonyms", "Cloze", "Results"];
 const compactStages = ["Learn", "Practice", "Synonyms", "Cloze", "Results"];
@@ -69,9 +70,9 @@ function ContinueLearning({ lesson, collectionTitle }: { lesson: StudentLesson |
           </div>
         )}
 
-        <Link href={href} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-card px-4 text-sm font-bold text-primary transition hover:bg-soft-orange focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-12 sm:w-fit sm:min-w-48">
+        {lesson ? <RecallGateButton href={href} blocked={lesson.requiresRecall} backlogDays={lesson.recallBacklogDays} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-card px-4 text-sm font-bold text-primary transition hover:bg-soft-orange focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-12 sm:w-fit sm:min-w-48">
           {action}<FiArrowRight className="h-4 w-4 text-accent" aria-hidden="true" />
-        </Link>
+        </RecallGateButton> : <Link href={href} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-card px-4 text-sm font-bold text-primary transition hover:bg-soft-orange focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-12 sm:w-fit sm:min-w-48">{action}<FiArrowRight className="h-4 w-4 text-accent" aria-hidden="true" /></Link>}
       </div>
     </section>
   );
@@ -125,7 +126,7 @@ function LearningStats({ stats, completedCount, totalLessons, recallAccuracy }: 
         <span className="shrink-0 rounded-full bg-background px-2.5 py-1 text-[0.62rem] font-semibold text-muted sm:text-xs">Last 7 days</span>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 lg:grid-cols-2">
-        <MetricCard label="Today’s study" value={minuteLabel((stats?.todayLearningMinutes ?? 0) * 60)} detail="Time in lessons" icon={FiClock} highlight />
+        <MetricCard label="Today’s study" value={minuteLabel((stats?.todayLearningMinutes ?? 0) * 60)} detail="Lessons & active recall" icon={FiClock} highlight />
         <MetricCard label="Lessons done" value={String(completedCount)} detail={`of ${totalLessons} lessons`} icon={FiCheckCircle} />
         <MetricCard label="Recall accuracy" value={recallAccuracy === null || recallAccuracy === undefined ? "—" : `${recallAccuracy}%`} detail={recallAccuracy === null || recallAccuracy === undefined ? "No results yet" : "Active Recall answers"} icon={FiTarget} />
         <MetricCard label="Days active" value={String(daysActive)} detail="In the last 30 days" icon={FiCalendar} />

@@ -13,6 +13,7 @@ export interface AdminProgram {
   id: string;
   title: string;
   createdAt: string;
+  megaExam?: null | { id: string; title: string; status: "DRAFT" | "READY"; questions: Array<{ id: string }> };
   lessons: AdminProgramLessonItem[];
 }
 

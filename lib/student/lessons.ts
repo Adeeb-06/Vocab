@@ -12,6 +12,8 @@ export interface StudentLesson {
   isUnlocked: boolean;
   isCompleted: boolean;
   isCurrent: boolean;
+  requiresRecall: boolean;
+  recallBacklogDays: number;
 }
 
 export interface StudentLessonCollection {
@@ -19,6 +21,7 @@ export interface StudentLessonCollection {
   title: string;
   description: string | null;
   kind: "PROGRAM" | "WORD_LIST";
+  megaExam: null | { id: string; title: string };
   stats: {
     totalLessons: number;
     completedLessons: number;

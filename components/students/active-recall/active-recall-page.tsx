@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FiAlertCircle, FiArrowRight, FiBookOpen, FiCalendar, FiCheck, FiCheckCircle, FiLayers, FiLock, FiRefreshCw, FiTarget } from "react-icons/fi";
 import LearningStage from "@/components/students/lessons/stages/learning-stage";
 import ClozeStage from "@/components/students/lessons/stages/cloze-stage";
+import { useLearningTimeTracker } from "@/hooks/students/use-learning-time-tracker";
 import {
   createActiveRecallState,
   fetchActiveRecallSession,
@@ -62,6 +63,8 @@ export default function ActiveRecallPage() {
   const initial = useMemo(() => session?.state ?? createActiveRecallState(), [session?.state]);
   const state = local && local.sessionId === session?.id ? local.state : initial;
   const clozeCount = words.reduce((total, word) => total + word.clozes.length, 0);
+
+  useLearningTimeTracker(isOpen && Boolean(session));
 
   const enqueueSave = useCallback((sessionId: string, next: ActiveRecallState) => {
     saveQueue.current = saveQueue.current

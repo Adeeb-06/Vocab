@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 type Example = {
   id?: string;
@@ -258,9 +259,7 @@ export default function EditWordModal({
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-sm text-gray-500">
-            Loading word information...
-          </div>
+          <MemoraLoader label="Loading word information" className="py-12" />
         ) : !form ? (
           <div className="p-8 text-center text-sm text-red-600">
             {error || "Could not load word."}

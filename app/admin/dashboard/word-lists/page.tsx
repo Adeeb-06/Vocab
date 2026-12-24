@@ -12,7 +12,6 @@ import {
   Pencil,
   Trash2,
   X,
-  Loader2,
   BookOpen,
   Layers,
 } from "lucide-react";
@@ -31,6 +30,7 @@ import {
 import WordListDetails from "@/components/admin/word-lists/WordListsDetails";
 import VerifiedWordPicker from "@/components/admin/word-lists/VerifiedWordPicker";
 import SelectedListWords from "@/components/admin/word-lists/SelectedWordLists";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 export default function WordListsPage() {
   const queryClient = useQueryClient();
@@ -76,6 +76,9 @@ export default function WordListsPage() {
         }),
         queryClient.invalidateQueries({
           queryKey: ["admin-lesson-options"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["admin-lessons"],
         }),
         queryClient.invalidateQueries({
           queryKey: ["admin-word-list", editingId],
@@ -223,10 +226,7 @@ export default function WordListsPage() {
         </div>
 
         {listsQuery.isLoading && (
-          <div className="flex items-center justify-center rounded-xl border bg-white py-12 text-sm text-gray-500">
-            <Loader2 className="mr-2 animate-spin" size={18} />
-            Loading word lists...
-          </div>
+          <div className="rounded-xl border border-border bg-card"><MemoraLoader label="Loading word lists" className="py-12" /></div>
         )}
 
         {listsQuery.isError && (
@@ -352,10 +352,7 @@ export default function WordListsPage() {
 
             <div className="overflow-y-auto p-5 sm:p-6">
               {editQuery.isLoading && (
-                <div className="flex items-center justify-center py-16 text-sm text-gray-500">
-                  <Loader2 className="mr-2 animate-spin" size={18} />
-                  Loading word list...
-                </div>
+                <MemoraLoader label="Loading word list" className="py-16" />
               )}
 
               {editQuery.isError && (

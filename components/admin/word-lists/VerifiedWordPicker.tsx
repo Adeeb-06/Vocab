@@ -8,6 +8,7 @@ import {
   fetchVerifiedWords,
   type VerifiedWord,
 } from "@/lib/admin/word-list";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 type Props = {
   selectedWords: VerifiedWord[];
@@ -84,7 +85,7 @@ export default function VerifiedWordPicker({
           </h2>
 
           <p className="mt-1 text-sm text-gray-500">
-            Only active and verified words from your word bank are shown.
+            Only active, verified words with verified cloze questions are shown.
           </p>
         </div>
 
@@ -170,21 +171,19 @@ export default function VerifiedWordPicker({
         {/* Results count */}
         <div className="flex items-center justify-between text-xs text-gray-500">
           <span>
-            {pagination?.total ?? 0} verified words
+            {pagination?.total ?? 0} cloze-ready words
             {letter !== "all" && ` starting with ${letter.toUpperCase()}`}
           </span>
 
           {isFetching && !isPending && (
-            <span>Updating...</span>
+            <MemoraLoader size="sm" compact label="Updating verified words" />
           )}
         </div>
       </div>
 
       {/* Word list */}
       {isPending ? (
-        <div className="p-10 text-center text-sm text-gray-500">
-          Loading verified words...
-        </div>
+        <MemoraLoader label="Loading verified words" className="py-10" />
       ) : isError ? (
         <div className="p-8 text-center">
           <p className="text-sm text-red-600">
@@ -201,7 +200,7 @@ export default function VerifiedWordPicker({
         </div>
       ) : words.length === 0 ? (
         <div className="p-10 text-center text-sm text-gray-500">
-          No verified words found.
+          No verified words with cloze questions found.
         </div>
       ) : (
         <div className="divide-y">

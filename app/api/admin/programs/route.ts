@@ -7,6 +7,7 @@ const OBJECT_ID = /^[a-f\d]{24}$/i;
 const MAX_TITLE_LENGTH = 100;
 
 const programInclude = {
+  megaExam: { select: { id: true, title: true, status: true, questions: { select: { id: true } } } },
   lessons: {
     orderBy: { order: "asc" as const },
     include: {

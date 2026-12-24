@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { getDashboardPath } from "@/lib/server-auth";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 async function HomeRedirect(): Promise<ReactNode> {
   const destination = await getDashboardPath();
@@ -9,7 +10,7 @@ async function HomeRedirect(): Promise<ReactNode> {
 
 export default function Home() {
   return (
-    <Suspense fallback={<main className="flex min-h-screen items-center justify-center bg-background px-4 text-sm font-medium text-muted">Opening Memora…</main>}>
+    <Suspense fallback={<MemoraLoader fullScreen label="Opening Memora" />}>
       <HomeRedirect />
     </Suspense>
   );

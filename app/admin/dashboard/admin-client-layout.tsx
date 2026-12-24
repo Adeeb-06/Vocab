@@ -6,7 +6,8 @@ import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 
 import { auth } from "@/lib/firebase";
 import DashboardSidebar from "@/components/dashbaord/dashboard-sidebar";
-import { FiBookOpen, FiCheckSquare, FiGrid, FiLayers, FiList, FiTarget } from "react-icons/fi";
+import { MemoraLoader } from "@/components/ui/memora-loader";
+import { FiBookOpen, FiCheckSquare, FiGrid, FiLayers, FiList, FiTarget, FiUsers } from "react-icons/fi";
 
 export default function AdminClientLayout({
   children,
@@ -52,7 +53,7 @@ export default function AdminClientLayout({
   }
 
   if (loading || !user) {
-    return null;
+    return <MemoraLoader fullScreen label="Loading admin workspace" />;
   }
 
   const displayName = user.displayName || "Admin";
@@ -69,6 +70,11 @@ export default function AdminClientLayout({
     label: "Dashboard",
     href: "/admin/dashboard",
     icon: FiGrid,
+  },
+  {
+    label: "Users",
+    href: "/admin/dashboard/users",
+    icon: FiUsers,
   },
   {
     label: "Words Review",

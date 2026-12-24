@@ -54,6 +54,7 @@ export async function GET(request: NextRequest) {
     const where = {
       isVerified: true,
       isActive: true,
+      clozes: { some: { isVerified: true } },
 
       listItems: {
         none: {},

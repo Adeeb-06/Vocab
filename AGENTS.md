@@ -82,6 +82,7 @@ The app uses real user and curriculum data. Keep progress, unlocking, scheduling
 - `/dashboard/lessons/[lessonId]` — one lesson experience.
 - `/dashboard/word-list` — searchable word progress shelf with learning boxes and practice flags.
 - `/dashboard/active-recall` — scheduled daily word review.
+- `/dashboard/programs/[programId]/mega-exam` — two-section program exam with saved answers and section results.
 - `/dashboard/lessons/due-review` — lesson review words.
 
 The student layout in `app/dashboard/layout.tsx` calls `requirePageRole("user")` before rendering `app/dashboard/dashboard-client-layout.tsx` and the shared sidebar.
@@ -93,6 +94,12 @@ The student layout in `app/dashboard/layout.tsx` calls `requirePageRole("user")`
 - `/admin/dashboard/word-lists` and `/admin/dashboard/word-lists/create` — list management.
 - `/admin/dashboard/lesson` and `/admin/dashboard/lesson/create` — lesson management.
 - `/admin/dashboard/programs` — create and edit learning programs from published lessons.
+- `/admin/dashboard/programs/[programId]/mega-exam` — configure a program mega exam by selecting synonym and verified cloze questions per word.
+- `/admin/dashboard/users` — searchable, paginated student directory and learning summaries.
+- `/admin/dashboard/users/[userId]` — student study time, vocabulary boxes, recall accuracy, and current lesson stage.
+- `/admin/dashboard/users/[userId]/lesson-results` — paginated completed lesson results and saved stage breakdowns.
+- `/admin/dashboard/users/[userId]/recall-results` — paginated active recall history grouped by Dhaka review date.
+- `/admin/dashboard/users/[userId]/recall-results/[dateKey]` — answers and correctness for one recall date.
 - `/admin/dashboard/lessons` — lesson overview.
 - `/admin/dashboard/clozes` — cloze management.
 
@@ -114,6 +121,8 @@ The main models in `prisma/schema.prisma` are:
 - `Word`, `WordSense`, `WordExample`, `WordCloze`: vocabulary, meanings/translations, synonyms/antonyms/collocations, example sentences, and cloze content.
 - `WordList`, `WordListItem`, `Lesson`: source curriculum and legacy lesson ordering.
 - `Program`, `ProgramLesson`: ordered student-facing lesson groups; a lesson can belong to only one program.
+- `ProgramMegaExam`, `ProgramMegaExamQuestion`: one configurable mega exam per program and its selected per-word questions.
+- `UserProgramMegaExamAttempt`: a student's persisted two-section attempt, immutable question snapshot, drafts, and results.
 - `UserLessonProgress`: per-user lesson status, score, saved `lessonState`, and timestamps.
 - `UserWordProgress`, `UserAnswerAttempt`, `UserActiveRecallSession`: learning/review outcomes and session progress.
 - `UserDailyLearningActivity`: per-user daily learning seconds, keyed by Dhaka calendar date; unique on `[userId, dateKey]`.

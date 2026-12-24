@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/auth";
+import { WORDS_PER_LESSON } from "@/lib/admin/lesson-constants";
 
-const WORDS_PER_LESSON = 15;
 
 export async function POST(request: NextRequest) {
   const auth = await requireApiRole(request, "admin");

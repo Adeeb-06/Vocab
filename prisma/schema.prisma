@@ -57,6 +57,7 @@ model User {
   activeRecallSession     UserActiveRecallSession?
   dailyLearningActivities UserDailyLearningActivity[]
   answerAttempts          UserAnswerAttempt[]
+  megaExamAttempts        UserProgramMegaExamAttempt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -95,11 +96,12 @@ model Word {
   isActive   Boolean @default(true)
 
   // Relations
-  senses         WordSense[]
-  listItems      WordListItem[]
-  clozes         WordCloze[]
-  userProgress   UserWordProgress[]
-  answerAttempts UserAnswerAttempt[]
+  senses            WordSense[]
+  listItems         WordListItem[]
+  clozes            WordCloze[]
+  userProgress      UserWordProgress[]
+  answerAttempts    UserAnswerAttempt[]
+  megaExamQuestions ProgramMegaExamQuestion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -165,12 +167,92 @@ model Program {
   title       String
   description String?
 
-  lessons ProgramLesson[]
+  lessons          ProgramLesson[]
+  megaExam         ProgramMegaExam?
+  megaExamAttempts UserProgramMegaExamAttempt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@map("programs")
+}
+
+enum MegaExamQuestionType {
+  SYNONYM
+  CLOZE
+}
+
+enum MegaExamStatus {
+  DRAFT
+  READY
+}
+
+model ProgramMegaExam {
+  id        String         @id @default(auto()) @map("_id") @db.ObjectId
+  programId String         @unique @db.ObjectId
+  title     String
+  status    MegaExamStatus @default(READY)
+
+  program   Program                      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  questions ProgramMegaExamQuestion[]
+  attempts  UserProgramMegaExamAttempt[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("program_mega_exams")
+}
+
+enum MegaExamAttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+model UserProgramMegaExamAttempt {
+  id        String                @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String                @db.ObjectId
+  programId String                @db.ObjectId
+  examId    String                @db.ObjectId
+  status    MegaExamAttemptStatus @default(IN_PROGRESS)
+
+  questionSnapshot      Json
+  sectionOneDraft       Json?
+  sectionOneResult      Json?
+  sectionTwoDraft       Json?
+  sectionTwoResult      Json?
+  startedAt             DateTime  @default(now())
+  sectionOneCompletedAt DateTime?
+  completedAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program Program         @relation(fields: [programId], references: [id], onDelete: Cascade)
+  exam    ProgramMegaExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, examId])
+  @@index([programId, userId, createdAt])
+  @@map("user_program_mega_exam_attempts")
+}
+
+model ProgramMegaExamQuestion {
+  id      String               @id @default(auto()) @map("_id") @db.ObjectId
+  examId  String               @db.ObjectId
+  wordId  String               @db.ObjectId
+  clozeId String?              @db.ObjectId
+  type    MegaExamQuestionType
+  order   Int
+
+  exam  ProgramMegaExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  word  Word            @relation(fields: [wordId], references: [id], onDelete: Cascade)
+  cloze WordCloze?      @relation(fields: [clozeId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([examId, order])
+  @@index([wordId])
+  @@index([clozeId])
+  @@map("program_mega_exam_questions")
 }
 
 model ProgramLesson {
@@ -197,7 +279,7 @@ model Lesson {
   title        String
   description  String?
 
-  status    LessonStatus @default(DRAFT)
+  status LessonStatus @default(DRAFT)
 
   wordList          WordList             @relation(fields: [wordListId], references: [id], onDelete: Cascade)
   items             WordListItem[]
@@ -350,9 +432,10 @@ model WordCloze {
   difficultyLevel Int     @default(1)
 
   // Content management
-  isVerified     Boolean             @default(false)
-  isActive       Boolean             @default(true)
-  answerAttempts UserAnswerAttempt[]
+  isVerified        Boolean                   @default(false)
+  isActive          Boolean                   @default(true)
+  answerAttempts    UserAnswerAttempt[]
+  megaExamQuestions ProgramMegaExamQuestion[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

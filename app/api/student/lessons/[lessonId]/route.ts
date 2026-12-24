@@ -3,7 +3,7 @@ import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAccessibleLesson } from "@/lib/student/lesson-access";
 import { getAudioBucket } from "@/lib/mongodb-audio";
-import { clozeDistractorTerms, clozeHint, clozeOptions } from "@/lib/student/cloze-question-utils";
+import { clozeHint, clozeOptions } from "@/lib/student/cloze-question-utils";
 
 type RouteContext = {
   params: Promise<{ lessonId: string }>;
@@ -152,13 +152,9 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       : [];
 
     const clozeById = new Map(answerPool.map((cloze) => [cloze.id, cloze]));
-    const lessonWordCandidates = clozeDistractorTerms(lesson.items.map(({ word }) => ({
-      word: word.word,
-      senses: word.senses,
-      clozes: [],
-    })));
-    const lessonClozeCandidates = answerPool.flatMap((cloze) => [cloze.answerText, ...cloze.acceptedAnswers]);
-    const candidateTerms = [...lessonWordCandidates, ...lessonClozeCandidates];
+    // Use actual lesson vocabulary entries as distractors. Meanings, collocations,
+    // synonyms, and other cloze answers can turn choices into revealing phrases.
+    const candidateTerms = lesson.items.map(({ word }) => word.word);
     const lessonWithOptions = {
       ...lesson,
       items: lesson.items.map((item) => ({

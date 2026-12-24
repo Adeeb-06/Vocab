@@ -69,6 +69,7 @@ export async function POST(request: NextRequest) {
         id: { in: wordIds },
         isVerified: true,
         isActive: true,
+        clozes: { some: { isVerified: true } },
       },
     });
 
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           message:
-            "Some selected words are no longer verified or active. Refresh and try again.",
+            "Every selected word must be active, verified, and have a verified cloze question. Refresh and try again.",
         },
         { status: 409 }
       );

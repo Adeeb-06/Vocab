@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/auth";
+import { WORDS_PER_LESSON } from "@/lib/admin/lesson-constants";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -193,7 +194,16 @@ export async function PATCH(
           select: {
             id: true,
             wordId: true,
+            lessonId: true,
+            lessonOrder: true,
+            order: true,
+            isFree: true,
+            dayNumber: true,
           },
+        },
+        lessons: {
+          orderBy: { lessonNumber: "asc" },
+          select: { id: true, lessonNumber: true },
         },
       },
     });
@@ -221,6 +231,7 @@ export async function PATCH(
             id: { in: newWordIds },
             isVerified: true,
             isActive: true,
+            clozes: { some: { isVerified: true } },
           },
           select: { id: true },
         });
@@ -229,7 +240,7 @@ export async function PATCH(
           return NextResponse.json(
             {
               message:
-                "Some newly added words are no longer verified or active.",
+                "Every newly added word must be active, verified, and have a verified cloze question.",
             },
             { status: 409 }
           );
@@ -266,74 +277,26 @@ export async function PATCH(
       });
 
       if (wordIds !== undefined) {
-        const desiredIds = new Set(wordIds as string[]);
-        const existingIds = new Set(
-          existingList.items.map((item) => item.wordId)
-        );
-
-        // Remove items that are no longer selected.
-        const removedIds = existingList.items
-          .filter((item) => !desiredIds.has(item.wordId))
-          .map((item) => item.id);
-
-        if (removedIds.length > 0) {
-          await tx.wordListItem.deleteMany({
-            where: { id: { in: removedIds } },
-          });
-        }
-
-        // Move retained items to temporary unique positions to avoid
-        // collisions with the unique (wordListId, order) constraint.
-        const retainedItems = existingList.items.filter((item) =>
-          desiredIds.has(item.wordId)
-        );
-
-        for (let index = 0; index < retainedItems.length; index++) {
-          await tx.wordListItem.update({
-            where: { id: retainedItems[index].id },
-            data: { order: -(index + 1) },
-          });
-        }
-
-        const itemIdsByWordId = new Map<string, string>();
-
-        for (const item of retainedItems) {
-          itemIdsByWordId.set(item.wordId, item.id);
-        }
-
-        // Create newly selected items in temporary positions.
-        let newItemIndex = 0;
-
-        for (const wordId of wordIds as string[]) {
-          if (itemIdsByWordId.has(wordId)) continue;
-
-          const item = await tx.wordListItem.create({
-            data: {
+        // Replace the list-item records atomically instead of issuing several
+        // hundred sequential updates. Preserve access and legacy day fields.
+        // Every lesson gets its corresponding 15-word slice in the same order.
+        const existingItemsByWordId = new Map(existingList.items.map((item) => [item.wordId, item]));
+        await tx.wordListItem.deleteMany({ where: { wordListId: id } });
+        await tx.wordListItem.createMany({
+          data: (wordIds as string[]).map((wordId, index) => {
+            const oldItem = existingItemsByWordId.get(wordId);
+            const lesson = existingList.lessons[Math.floor(index / WORDS_PER_LESSON)];
+            return {
               wordListId: id,
               wordId,
-              order: -(retainedItems.length + newItemIndex + 1),
-              isFree: true,
-            },
-          });
-
-          itemIdsByWordId.set(wordId, item.id);
-          newItemIndex++;
-        }
-
-        // Apply the final word-list order.
-        for (let index = 0; index < (wordIds as string[]).length; index++) {
-          const wordId = (wordIds as string[])[index];
-          const itemId = itemIdsByWordId.get(wordId);
-
-          if (!itemId) {
-            throw new Error("Could not find a word-list item.");
-          }
-
-          await tx.wordListItem.update({
-            where: { id: itemId },
-            data: { order: index + 1 },
-          });
-        }
+              order: index + 1,
+              lessonId: lesson?.id ?? null,
+              lessonOrder: lesson ? index % WORDS_PER_LESSON + 1 : null,
+              isFree: oldItem?.isFree ?? true,
+              dayNumber: oldItem?.dayNumber ?? null,
+            };
+          }),
+        });
       }
 
       return tx.wordList.findUnique({
@@ -347,7 +310,7 @@ export async function PATCH(
           },
         },
       });
-    });
+    }, { maxWait: 10_000, timeout: 30_000 });
 
     return NextResponse.json({
       message: "Word list updated successfully.",
@@ -361,6 +324,11 @@ export async function PATCH(
             lessonCount: updated._count.lessons,
           }
         : null,
+      lessonSync: wordIds === undefined ? null : {
+        lessonsUpdated: existingList.lessons.length,
+        assignedWords: Math.min((wordIds as string[]).length, existingList.lessons.length * WORDS_PER_LESSON),
+        waitingForNextLesson: Math.max(0, (wordIds as string[]).length - existingList.lessons.length * WORDS_PER_LESSON),
+      },
     });
   } catch (error) {
     console.error("Update word list error:", error);

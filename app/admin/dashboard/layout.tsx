@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import AdminClientLayout from "./admin-client-layout";
 import { AdminGuard } from "./admin-guard";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 export default function AdminLayout({
   children,
@@ -9,11 +10,7 @@ export default function AdminLayout({
 }) {
   return (
     <Suspense
-      fallback={
-        <div className="min-h-screen p-8 text-sm text-zinc-500">
-          Loading dashboard...
-        </div>
-      }
+      fallback={<MemoraLoader fullScreen label="Loading dashboard" />}
     >
       <AdminClientLayout>
         <AdminGuard>{children}</AdminGuard>

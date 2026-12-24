@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Layers, Loader2 } from "lucide-react";
 
 import { createLesson, fetchLessonOptions } from "@/lib/admin/lesson";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 interface CreateLessonFormProps {
   onSuccess?: () => void;
@@ -74,9 +75,7 @@ export default function CreateLessonForm({
 
   if (isLoadingOptions) {
     return (
-      <div className="rounded-xl border bg-white p-10 text-center text-sm text-gray-500">
-        Loading word lists...
-      </div>
+      <div className="rounded-xl border border-border bg-card"><MemoraLoader label="Loading word lists" className="py-10" /></div>
     );
   }
 

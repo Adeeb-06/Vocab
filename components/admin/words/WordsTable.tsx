@@ -7,6 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 import EditWordMeaningModal from "./EditWordModal";
 import EditWordModal from "./EditWordModal";
 
@@ -525,14 +526,12 @@ export default function WordsTable() {
           </div>
 
           {isFetching && !isPending && (
-            <span className="text-xs text-gray-500">Updating...</span>
+            <MemoraLoader size="sm" compact label="Updating words" />
           )}
         </div>
 
         {isPending ? (
-          <div className="p-10 text-center text-sm text-gray-500">
-            Loading words...
-          </div>
+          <MemoraLoader label="Loading words" className="py-10" />
         ) : isError ? (
           <div className="p-10 text-center">
             <p className="text-sm text-red-600">

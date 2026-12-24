@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requirePageRole } from "@/lib/server-auth";
 import DashboardClientLayout from "./dashboard-client-layout";
+import { MemoraLoader } from "@/components/ui/memora-loader";
 
 async function StudentSessionGate({
   children,
@@ -15,7 +16,7 @@ async function StudentSessionGate({
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-background px-4 text-sm font-medium text-muted">Preparing your learning space…</div>}>
+    <Suspense fallback={<MemoraLoader fullScreen label="Preparing your learning space" />}>
       <StudentSessionGate>{children}</StudentSessionGate>
     </Suspense>
   );

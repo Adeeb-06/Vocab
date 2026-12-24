@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FiArrowRight, FiCheck, FiLock, FiPlay, FiRefreshCw } from "react-icons/fi";
 import type { StudentLesson } from "@/lib/student/lessons";
+import RecallGateButton from "./recall-gate-button";
 
 interface LessonCardProps {
   lesson: StudentLesson;
@@ -43,7 +44,7 @@ export default function LessonCard({ lesson, programTitle, index, showProgramLab
         {unlocked ? completed ? <div className="grid w-full shrink-0 gap-2 sm:w-auto sm:grid-cols-2">
           <Link href={`/dashboard/lessons/${lesson.id}?mode=results`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-bold text-primary transition hover:bg-sage focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><FiCheck className="h-4 w-4" aria-hidden="true" />View results</Link>
           <Link href={`/dashboard/lessons/${lesson.id}?mode=retake`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-white transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><FiRefreshCw className="h-4 w-4 text-accent" aria-hidden="true" />Review words & cloze</Link>
-        </div> : <Link href={`/dashboard/lessons/${lesson.id}`} className={`inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-11 sm:w-auto sm:min-w-36 ${current ? "bg-primary text-white hover:bg-primary/90" : "border border-border bg-card text-primary hover:bg-sage"}`}>{actionLabel}<FiArrowRight className="h-4 w-4 text-accent" aria-hidden="true" /></Link> : <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-background/80 px-4 text-sm font-semibold text-muted sm:min-h-11 sm:min-w-36"><FiLock className="h-3.5 w-3.5" aria-hidden="true" />Locked</span>}
+        </div> : <RecallGateButton href={`/dashboard/lessons/${lesson.id}`} blocked={lesson.requiresRecall} backlogDays={lesson.recallBacklogDays} className={`inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-11 sm:w-auto sm:min-w-36 ${current ? "bg-primary text-white hover:bg-primary/90" : "border border-border bg-card text-primary hover:bg-sage"}`}>{actionLabel}<FiArrowRight className="h-4 w-4 text-accent" aria-hidden="true" /></RecallGateButton> : <span className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-background/80 px-4 text-sm font-semibold text-muted sm:min-h-11 sm:min-w-36"><FiLock className="h-3.5 w-3.5" aria-hidden="true" />Locked</span>}
       </div>
     </article>
   );
