@@ -25,6 +25,7 @@ import ClozeStage from "./stages/cloze-stage";
 import SynonymAntonymStage from "./stages/synonym-antonym-stage";
 import ResultsStage from "./stages/results-stage";
 import LessonProgressHeader, { type LessonStepProgress } from "./lesson-progress-header";
+import MeaningReview from "./meaning-review";
 
 interface Props {
   lessonId: string;
@@ -148,6 +149,7 @@ export default function LessonExperience({ lessonId, mode = "lesson" }: Props) {
         : 0,
       clozeOrderVersion: 3,
       practiceRetryIds: Array.isArray(stored.practiceRetryIds) ? stored.practiceRetryIds.filter((id) => currentBatch.some((word) => word.id === id)) : [],
+      batchReviewDone: stored.batchReviewDone === true,
       practiceFirstPassMisses: Array.isArray(stored.practiceFirstPassMisses) ? stored.practiceFirstPassMisses.filter((id) => currentBatch.some((word) => word.id === id)) : [],
       practiceRetryMisses: Array.isArray(stored.practiceRetryMisses) ? stored.practiceRetryMisses.filter((id) => words.some((word) => word.id === id)) : [],
       practiceClearedWordIds: Array.isArray(stored.practiceClearedWordIds) ? stored.practiceClearedWordIds.filter((id) => words.some((word) => word.id === id)) : [],
@@ -155,6 +157,7 @@ export default function LessonExperience({ lessonId, mode = "lesson" }: Props) {
       synonymAnswers: isCurrentStageFlow && Array.isArray(stored.synonymAnswers) ? stored.synonymAnswers : [],
       synonymAnswer: isCurrentStageFlow && typeof stored.synonymAnswer === "string" ? stored.synonymAnswer : "",
       synonymFeedback: isCurrentStageFlow && (stored.synonymFeedback === null || typeof stored.synonymFeedback === "boolean") ? stored.synonymFeedback : null,
+      synonymReviewDone: isCurrentStageFlow && stored.synonymReviewDone === true,
       clozeAnswers: resetLegacyClozeProgress
         ? []
         : Array.isArray(stored.clozeAnswers)
@@ -378,12 +381,24 @@ export default function LessonExperience({ lessonId, mode = "lesson" }: Props) {
           onProgress={(learningIndex) => updateResumeState({ learningIndex })}
           onStepProgress={reportStageProgress}
           onComplete={() => {
-            updateResumeState({ stage: 1 });
+            updateResumeState({ stage: 1, batchReviewDone: false });
           }}
         />
       )}
 
-      {mode === "lesson" && stage === 1 && (
+      {mode === "lesson" && stage === 1 && !resumeState.batchReviewDone && (
+        <MeaningReview
+          words={currentBatch}
+          eyebrow={`Batch ${resumeState.batchIndex + 1} · Word recap`}
+          title="Review these meanings"
+          description="See each word in English and Bangla before you practice the batch."
+          actionLabel="Remembered all? Practice"
+          onStepProgress={reportStageProgress}
+          onContinue={() => updateResumeState({ batchReviewDone: true })}
+        />
+      )}
+
+      {mode === "lesson" && stage === 1 && resumeState.batchReviewDone && (
         <PracticeStage
           words={currentBatch}
           initialState={resumeState}
@@ -401,6 +416,7 @@ export default function LessonExperience({ lessonId, mode = "lesson" }: Props) {
                   practiceFirstPassMisses: [],
                   practiceAnswer: "",
                   practiceFeedback: null,
+                  batchReviewDone: false,
                 }
               : {
                   stage: 0,
@@ -413,6 +429,7 @@ export default function LessonExperience({ lessonId, mode = "lesson" }: Props) {
                   practiceRetryMisses: missedIds,
                   practiceAnswer: "",
                   practiceFeedback: null,
+                  batchReviewDone: false,
                 });
           }}
         />
@@ -431,11 +448,24 @@ export default function LessonExperience({ lessonId, mode = "lesson" }: Props) {
             synonymAnswers,
             synonymAnswer: "",
             synonymFeedback: null,
+            synonymReviewDone: false,
           })}
         />
       )}
 
-      {((mode === "lesson" && stage === 3) || (mode === "retake" && retakeStage === 1)) && (
+      {mode === "lesson" && stage === 3 && !resumeState.synonymReviewDone && (
+        <MeaningReview
+          words={words}
+          eyebrow="Full lesson · Final recap"
+          title="One last look at all 15 words"
+          description="Review the English and Bangla meanings once more before the cloze challenge."
+          actionLabel="Remembered all? Start cloze"
+          onStepProgress={reportStageProgress}
+          onContinue={() => updateResumeState({ synonymReviewDone: true })}
+        />
+      )}
+
+      {((mode === "lesson" && stage === 3 && resumeState.synonymReviewDone) || (mode === "retake" && retakeStage === 1)) && (
         <ClozeStage
           key={`${lessonId}-${mode}`}
           shuffleKey={`${lessonId}-${mode}`}

@@ -86,10 +86,12 @@ export interface LessonResumeState {
   practiceClearedWordIds: string[];
   practiceAnswer: string;
   practiceFeedback: boolean | null;
+  batchReviewDone: boolean;
   synonymIndex: number;
   synonymAnswers: RelatedWordAnswerResult[];
   synonymAnswer: string;
   synonymFeedback: boolean | null;
+  synonymReviewDone: boolean;
   stageFlowVersion: number;
   clozeIndex: number;
   clozeWordListUses: number;
@@ -112,10 +114,12 @@ export function createLessonResumeState(): LessonResumeState {
     practiceClearedWordIds: [],
     practiceAnswer: "",
     practiceFeedback: null,
+    batchReviewDone: false,
     synonymIndex: 0,
     synonymAnswers: [],
     synonymAnswer: "",
     synonymFeedback: null,
+    synonymReviewDone: false,
     stageFlowVersion: 2,
     clozeIndex: 0,
     clozeWordListUses: 0,
