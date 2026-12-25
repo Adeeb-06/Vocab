@@ -1,8 +1,10 @@
 {
-  "name": "Vocab - Vocabulary Learning App",
-  "short_name": "Vocab",
+  "id": "/",
+  "name": "KAIROS - Words that stays with you",
+  "short_name": "KAIROS",
   "description": "Learn and master vocabulary efficiently",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "theme_color": "#1F5A43",
   "background_color": "#F0F4EC",

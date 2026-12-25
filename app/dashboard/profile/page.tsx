@@ -6,6 +6,7 @@ import type { User } from "firebase/auth";
 import { onAuthStateChanged } from "firebase/auth";
 import { FiArrowLeft, FiMail, FiShield, FiUser } from "react-icons/fi";
 import { auth } from "@/lib/firebase";
+import PwaInstallCard from "@/components/students/pwa-install-card";
 
 export default function StudentProfilePage() {
   const [user, setUser] = useState<User | null>(null);
@@ -46,6 +47,8 @@ export default function StudentProfilePage() {
           <div className="flex items-start gap-3 py-4"><FiShield className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" /><div className="min-w-0"><dt className="text-xs font-semibold text-muted">Sign-in method</dt><dd className="mt-1 text-sm font-semibold text-foreground">{providers.join(", ") || "Memora account"}</dd></div></div>
         </dl>
       </section>
+
+      <PwaInstallCard />
     </div>
   );
 }

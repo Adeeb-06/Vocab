@@ -16,7 +16,13 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "KAIROS - Words that stays with you",
   description: "Learn and master vocabulary efficiently",
+  applicationName: "KAIROS",
   manifest: "/favicon_io/site.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "KAIROS",
+    statusBarStyle: "default",
+  },
   icons: {
     icon: [
       { url: "/favicon_io/favicon.ico", type: "image/x-icon", sizes: "any" },
