@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import {
@@ -180,39 +181,41 @@ export default function AuthPage() {
   }
 
   const inputClass =
-    "w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/5";
+    "min-h-12 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15";
 
-  const errorClass = "mt-1.5 text-xs text-red-600";
+  const errorClass = "mt-1.5 text-xs font-medium text-error";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#faf9f6] px-4 py-10 text-zinc-900">
-      <section className="w-full max-w-[420px]">
+    <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-background px-4 py-8 text-foreground sm:py-12">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-28 -top-36 h-80 w-80 rounded-full bg-soft-green/70 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-soft-orange/60 blur-3xl" />
+      <section className="relative w-full max-w-[440px]">
         {/* Brand */}
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-900 text-lg font-semibold text-white">
-            R
-          </div>
+        <div className="mb-6 text-center sm:mb-8">
+          <Image src="/fav300.png" alt="KAIROS" width={300} height={300} priority className="mx-auto mb-4 h-14 w-14 rounded-2xl shadow-md shadow-primary/15 sm:h-16 sm:w-16" />
 
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Retain your words.
+          <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-primary">KAIROS Vocabulary</p>
+          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-foreground sm:text-[1.75rem]">
+            Words that stay with you.
           </h1>
 
-          <p className="mt-2 text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-muted">
             Build a vocabulary that stays with you.
           </p>
         </div>
 
         {/* Form card */}
-        <div className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm sm:p-8">
+        <div className="rounded-[1.6rem] border border-border bg-card/95 p-5 shadow-[0_24px_70px_-48px_var(--primary)] backdrop-blur sm:rounded-3xl sm:p-8">
           {/* Mode switch */}
-          <div className="mb-7 grid grid-cols-2 rounded-xl bg-zinc-100 p-1">
+          <div className="mb-6 grid grid-cols-2 rounded-xl bg-sage/70 p-1 sm:mb-7">
             <button
               type="button"
               onClick={() => switchMode("signup")}
+              aria-pressed={isSignup}
               className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                 isSignup
-                  ? "bg-white text-zinc-900 shadow-sm"
-                  : "text-zinc-500 hover:text-zinc-900"
+                  ? "bg-card text-primary shadow-sm"
+                  : "text-muted hover:text-foreground"
               }`}
             >
               Create account
@@ -221,22 +224,23 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => switchMode("login")}
+              aria-pressed={!isSignup}
               className={`rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                 !isSignup
-                  ? "bg-white text-zinc-900 shadow-sm"
-                  : "text-zinc-500 hover:text-zinc-900"
+                  ? "bg-card text-primary shadow-sm"
+                  : "text-muted hover:text-foreground"
               }`}
             >
               Log in
             </button>
           </div>
 
-          <div className="mb-6">
-            <h2 className="text-xl font-semibold tracking-tight">
+          <div className="mb-5 sm:mb-6">
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
               {isSignup ? "Get started for free" : "Welcome back"}
             </h2>
 
-            <p className="mt-1.5 text-sm text-zinc-500">
+            <p className="mt-1.5 text-sm text-muted">
               {isSignup
                 ? "Create your account and start learning."
                 : "Pick up where your learning left off."}
@@ -248,7 +252,7 @@ export default function AuthPage() {
             type="button"
             onClick={handleGoogleSignIn}
             disabled={isGoogleLoading}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-sm font-medium transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground transition hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg viewBox="0 0 48 48" aria-hidden="true" className="h-5 w-5">
               <path
@@ -276,10 +280,10 @@ export default function AuthPage() {
               : "Continue with Google"}
           </button>
 
-          <div className="my-6 flex items-center gap-4">
-            <div className="h-px flex-1 bg-zinc-200" />
-            <span className="text-xs text-zinc-400">OR WITH EMAIL</span>
-            <div className="h-px flex-1 bg-zinc-200" />
+          <div className="my-5 flex items-center gap-3 sm:my-6 sm:gap-4">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-[0.65rem] font-semibold tracking-wide text-muted">OR WITH EMAIL</span>
+            <div className="h-px flex-1 bg-border" />
           </div>
 
           <form
@@ -291,7 +295,7 @@ export default function AuthPage() {
               <div>
                 <label
                   htmlFor="name"
-                  className="mb-1.5 block text-sm font-medium"
+                  className="mb-1.5 block text-sm font-semibold text-foreground"
                 >
                   Your name
                 </label>
@@ -322,7 +326,7 @@ export default function AuthPage() {
             <div>
               <label
                 htmlFor="email"
-                className="mb-1.5 block text-sm font-medium"
+                className="mb-1.5 block text-sm font-semibold text-foreground"
               >
                 Email address
               </label>
@@ -353,7 +357,7 @@ export default function AuthPage() {
             <div>
               <label
                 htmlFor="password"
-                className="mb-1.5 block text-sm font-medium"
+                className="mb-1.5 block text-sm font-semibold text-foreground"
               >
                 Password
               </label>
@@ -379,7 +383,7 @@ export default function AuthPage() {
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-3 text-xs font-medium text-zinc-500 hover:text-zinc-900"
+                  className="absolute inset-y-0 right-3 text-xs font-semibold text-primary hover:text-foreground"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
@@ -396,7 +400,7 @@ export default function AuthPage() {
               <div>
                 <label
                   htmlFor="confirmPassword"
-                  className="mb-1.5 block text-sm font-medium"
+                  className="mb-1.5 block text-sm font-semibold text-foreground"
                 >
                   Confirm password
                 </label>
@@ -431,7 +435,7 @@ export default function AuthPage() {
                   onClick={() =>
                     setMessage("Password reset will be added later.")
                   }
-                  className="text-sm font-medium text-zinc-600 hover:text-zinc-950"
+                  className="text-sm font-semibold text-primary hover:text-foreground"
                 >
                   Forgot password?
                 </button>
@@ -441,7 +445,7 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white transition hover:bg-zinc-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-12 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white shadow-sm shadow-primary/15 transition hover:bg-primary/90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSignup ? "Create account" : "Log in"}
               <span aria-hidden="true" className="ml-2">
@@ -453,24 +457,24 @@ export default function AuthPage() {
           {message && (
             <p
               role="status"
-              className="mt-4 rounded-lg bg-zinc-50 p-3 text-sm text-zinc-600"
+              className="mt-4 rounded-xl border border-border bg-background p-3 text-sm text-foreground"
             >
               {message}
             </p>
           )}
 
-          <p className="mt-6 text-center text-xs leading-5 text-zinc-400">
+          <p className="mt-5 text-center text-xs leading-5 text-muted sm:mt-6">
             By continuing, you agree to our{" "}
             <a
               href="/terms"
-              className="text-zinc-700 underline underline-offset-2"
+              className="font-semibold text-primary underline underline-offset-2"
             >
               Terms
             </a>{" "}
             and{" "}
             <a
               href="/privacy"
-              className="text-zinc-700 underline underline-offset-2"
+              className="font-semibold text-primary underline underline-offset-2"
             >
               Privacy Policy
             </a>
@@ -478,7 +482,7 @@ export default function AuthPage() {
           </p>
         </div>
 
-        <p className="mt-6 text-center text-xs text-zinc-400">
+        <p className="mt-5 text-center text-xs text-muted sm:mt-6">
           Make every word count.
         </p>
       </section>
