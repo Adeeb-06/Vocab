@@ -1,4 +1,5 @@
 import type { HTMLAttributes } from "react";
+import Image from "next/image";
 
 type MemoraLoaderProps = HTMLAttributes<HTMLDivElement> & {
   label?: string;
@@ -13,7 +14,7 @@ const markSizes = {
   lg: "h-14 w-14",
 };
 
-/** A compact, accessible loading mark that carries Memora's leaf motif. */
+/** A compact, accessible loading mark with the KAIROS app icon. */
 export function MemoraLoader({
   label = "Loading",
   size = "md",
@@ -32,10 +33,13 @@ export function MemoraLoader({
       <span className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-sage/70 ${markSizes[size]}`} aria-hidden="true">
         <span className="absolute inset-0 rounded-full border-2 border-soft-green" />
         <span className="absolute inset-0 rounded-full border-2 border-transparent border-t-primary border-r-accent motion-safe:animate-spin motion-reduce:animate-none" />
-        <span className="relative h-[42%] w-[48%]">
-          <span className="absolute bottom-[12%] left-[7%] h-[68%] w-[43%] -rotate-[38deg] rounded-tl-full rounded-br-full bg-primary motion-safe:animate-pulse motion-reduce:animate-none" />
-          <span className="absolute right-[5%] top-[4%] h-[72%] w-[43%] rotate-[38deg] rounded-tl-full rounded-br-full bg-success motion-safe:animate-pulse motion-reduce:animate-none [animation-delay:180ms]" />
-        </span>
+        <Image
+          src="/fav300.png"
+          alt=""
+          width={300}
+          height={300}
+          className="app-loader-icon relative z-10 rounded-[22%] object-cover shadow-sm"
+        />
       </span>
       <span className="sr-only">{label}</span>
     </div>

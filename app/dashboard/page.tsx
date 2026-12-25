@@ -214,7 +214,7 @@ export default function DashboardPage() {
       <header className="flex items-start justify-between gap-3 pr-12 md:items-end md:pr-0">
         <div className="min-w-0 flex-1">
           <div className="mb-5 flex h-9 items-center justify-between gap-2 md:hidden">
-            <Image src="/logo-trimmed.png" alt="Kairos" width={827} height={215} priority sizes="128px" className="h-auto w-32 max-w-[50%] shrink-0 object-contain object-left" />
+            <Image src="/logo-kairos-trimmed.png" alt="KAIROS" width={853} height={207} priority sizes="(max-width: 360px) 120px, 144px" className="h-auto w-36 max-w-[50%] shrink-0 object-contain object-left" />
             <span className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-full border border-accent/30 bg-soft-orange px-2 text-[0.65rem] font-semibold text-foreground">
               <span aria-hidden="true" className="text-accent">🔥</span>
               {statsQuery.data?.currentStreak ? `${statsQuery.data.currentStreak} day streak` : "Start a streak"}

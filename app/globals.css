@@ -1,18 +1,25 @@
 @import "tailwindcss";
 
 :root {
+  /* Change this value to resize the app icon inside every loading animation. */
+  --app-loader-icon-size: 68%;
   --background: #F0F4EC;
-  --primary: #1F5A43;
+  --primary: #144230;
   --accent: #FF8A3D;
   --foreground: #14261C;
   --card: #FFFFFF;
-  --sage: #E2EBDD;
+  --sage: #f1faeb;
   --soft-green: #D4E2D0;
   --soft-orange: #FCE8D6;
   --border: #DCE5D8;
   --muted: #647568;
   --success: #1F5A43;
   --error: #B94336;
+}
+
+.app-loader-icon {
+  width: var(--app-loader-icon-size);
+  height: var(--app-loader-icon-size);
 }
 
 @theme inline {

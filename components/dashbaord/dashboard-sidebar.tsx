@@ -4,9 +4,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { User } from "firebase/auth";
 import type { IconType } from "react-icons";
 import { FiBookOpen, FiLogOut, FiUser, FiX } from "react-icons/fi";
+import { fetchActiveRecallSession } from "@/lib/student/active-recall";
 
 interface DashboardSidebarProps {
   user: User;
@@ -29,6 +31,14 @@ export default function DashboardSidebar({
 }: DashboardSidebarProps) {
   const pathname = usePathname();
   const profileMenuRef = useRef<HTMLDetailsElement>(null);
+  const { data: activeRecall } = useQuery({
+    queryKey: ["student", "active-recall"],
+    queryFn: fetchActiveRecallSession,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
+  });
+  const hasRecallReady = activeRecall?.session.status !== "COMPLETED"
+    && (activeRecall?.words.length ?? 0) > 0;
   const displayName = user.displayName || "User";
   const initials = displayName
     .split(/\s+/)
@@ -90,13 +100,13 @@ export default function DashboardSidebar({
               <FiBookOpen className="h-5 w-5" aria-hidden="true" />
             </span>
             <Image
-              src="/logo-trimmed.png"
-              alt="Kairos"
-              width={827}
-              height={215}
+              src="/logo-kairos-trimmed.png"
+              alt="KAIROS"
+              width={853}
+              height={207}
               priority
-              sizes="(min-width: 1024px) 224px, 208px"
-              className="h-auto w-full max-w-56 object-contain md:hidden lg:block"
+              sizes="(min-width: 1200px) 224px, 208px"
+              className="h-14 w-full max-w-56 object-contain object-left md:hidden lg:block"
             />
           </Link>
           <button
@@ -116,12 +126,14 @@ export default function DashboardSidebar({
           <div className="space-y-1.5">
             {links.map(({ label, href, icon: Icon }) => {
               const active = isActive(href);
+            const hasDueRecall = href === "/dashboard/active-recall" && hasRecallReady;
               return (
                 <Link
                   key={href}
                   href={href}
                   onClick={onClose}
                   aria-current={active ? "page" : undefined}
+                aria-label={hasDueRecall ? `${label}, review session ready today` : label}
                   title={label}
                   className={`group relative flex min-h-12 items-center gap-3 rounded-2xl px-3 text-[0.94rem] font-semibold transition duration-200 md:justify-center md:px-0 lg:justify-start lg:px-3 ${
                     active
@@ -129,7 +141,10 @@ export default function DashboardSidebar({
                       : "text-muted hover:bg-sage/75 hover:text-primary"
                   }`}
                 >
-                  <Icon className="h-[1.2rem] w-[1.2rem] shrink-0" aria-hidden="true" />
+                  <span className="relative flex shrink-0">
+                    <Icon className="h-[1.2rem] w-[1.2rem]" aria-hidden="true" />
+                    {hasDueRecall && <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-card bg-accent" />}
+                  </span>
                   <span className="md:sr-only lg:not-sr-only">{label}</span>
                 </Link>
               );
@@ -184,18 +199,23 @@ export default function DashboardSidebar({
         <div className="mx-auto flex max-w-xl items-stretch justify-around gap-0.5">
           {links.slice(0, 4).map(({ label, href, icon: Icon }) => {
             const active = isActive(href);
+            const hasDueRecall = href === "/dashboard/active-recall" && hasRecallReady;
             return (
               <Link
                 key={href}
                 href={href}
                 onClick={onClose}
                 aria-current={active ? "page" : undefined}
+                aria-label={hasDueRecall ? `${label}, review session ready today` : label}
                 className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[0.7rem] font-semibold leading-tight transition ${
                   active ? "text-primary" : "text-muted hover:text-primary"
                 }`}
               >
                 {active && <span className="absolute -top-2 h-[3px] w-9 rounded-full bg-accent" />}
-                <Icon className="h-[1.3rem] w-[1.3rem]" aria-hidden="true" />
+                <span className="relative inline-flex">
+                  <Icon className="h-[1.3rem] w-[1.3rem]" aria-hidden="true" />
+                  {hasDueRecall && <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-card bg-accent" />}
+                </span>
                 <span className="max-w-full truncate text-[0.65rem]">{label}</span>
               </Link>
             );
