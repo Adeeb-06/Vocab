@@ -3,17 +3,11 @@ import { requireApiRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getAccessibleLesson } from "@/lib/student/lesson-access";
 import { getAudioBucket } from "@/lib/mongodb-audio";
-import { clozeHint, clozeOptions } from "@/lib/student/cloze-question-utils";
+import { clozeHint, clozeOptionsForPattern } from "@/lib/student/cloze-question-utils";
 
 type RouteContext = {
   params: Promise<{ lessonId: string }>;
 };
-
-const OPTION_PATTERNS = new Set([
-  "multiple_choice",
-  "collocation_blank",
-  "sentence_blank",
-]);
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
   await connection();
@@ -165,16 +159,12 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
             const source = clozeById.get(cloze.id);
             const hint = clozeHint(cloze.pattern, cloze.config, cloze.sense, source?.answerText ?? "");
 
-            if (!OPTION_PATTERNS.has(cloze.pattern)) {
-              return { ...cloze, hint, options: [] as string[] };
-            }
-
             if (!source) return { ...cloze, hint, options: [] as string[] };
 
             return {
               ...cloze,
               hint,
-              options: clozeOptions(source.answerText, source.acceptedAnswers, candidateTerms, `${lessonId}:${cloze.id}`),
+              options: clozeOptionsForPattern(cloze.pattern, source.answerText, source.acceptedAnswers, candidateTerms, `${lessonId}:${cloze.id}`),
             };
           }),
         },

@@ -192,7 +192,7 @@ export default function AuthPage() {
       <section className="relative w-full max-w-[440px]">
         {/* Brand */}
         <div className="mb-6 text-center sm:mb-8">
-          <Image src="/logo-kairos-trimmed.png" alt="KAIROS" width={853} height={207} priority sizes="(max-width: 640px) 160px, 176px" className="mx-auto mb-3 h-auto w-40 object-contain sm:mb-4 sm:w-44" />
+          <Image src="/fav300.png" alt="KAIROS" width={300} height={300} priority className="mx-auto mb-3 h-14 w-14 rounded-2xl shadow-md shadow-primary/15 sm:mb-4 sm:h-16 sm:w-16" />
 
           <p className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-primary">KAIROS Vocabulary</p>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-foreground sm:text-[1.75rem]">

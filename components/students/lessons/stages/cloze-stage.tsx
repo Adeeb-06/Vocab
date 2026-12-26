@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiEye, FiEyeOff, FiRefreshCw } from "react-icons/fi";
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
 import type { LessonClozeAssessmentResult, LessonClozeSubmission } from "@/lib/student/lesson-detail";
+import { CLOZE_CHOICE_PATTERNS } from "@/lib/student/cloze-question-utils";
 
 interface Props {
   shuffleKey: string;
@@ -246,8 +247,7 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
 
   const question = questions[index];
   const questionOptions = question.options ?? [];
-  const hasChoices = ["multiple_choice", "collocation_blank", "sentence_blank"].includes(question.pattern)
-    && questionOptions.length >= 2;
+  const hasChoices = CLOZE_CHOICE_PATTERNS.has(question.pattern) && questionOptions.length >= 2;
 
   function toggleWordList() {
     if (showWordList) {
@@ -263,6 +263,8 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
 
   const patternNames: Record<string, string> = {
     meaning_blank: "Meaning",
+    synonym_blank: "Synonym",
+    first_letter: "First letter",
     sentence_blank: "Sentence",
     collocation_blank: "Collocation",
     multiple_choice: "Choose the answer",

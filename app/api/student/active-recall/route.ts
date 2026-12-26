@@ -5,9 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { addDhakaCalendarDays, getDhakaDateKey, isDueOnDhakaDate } from "@/lib/student/dhaka-date";
 import { getActiveRecallSessionCollection, type ActiveRecallSessionRecord } from "@/lib/student/active-recall-store";
 import type { ActiveRecallState } from "@/lib/student/active-recall";
-import { clozeDistractorTerms, clozeHint, clozeOptions } from "@/lib/student/cloze-question-utils";
+import { clozeHint, clozeOptionsForPattern } from "@/lib/student/cloze-question-utils";
 
-const CHOICE_PATTERNS = new Set(["multiple_choice", "collocation_blank", "sentence_blank"]);
 type SnapshotItem = { wordId: string; box: number; clozeIds: string[] };
 
 function snapshotFor(records: Array<{ wordId: string; box: number; word: { clozes: Array<{ id: string }> } }>): SnapshotItem[] {
@@ -224,20 +223,14 @@ export async function GET(request: NextRequest) {
       const record = recordById.get(item.wordId);
       return record ? [{ item, record }] : [];
     });
-    const sessionCandidates = clozeDistractorTerms(reviewRecords.map(({ record }) => ({
-      word: record.word.word,
-      senses: record.word.senses,
-      clozes: record.word.clozes,
-    })));
+    const sessionCandidates = reviewRecords.map(({ record }) => record.word.word);
 
     const words = reviewRecords.map(({ item, record }) => ({
       ...record.word,
       clozes: item.clozeIds.flatMap((id) => {
         const cloze = record.word.clozes.find((value) => value.id === id);
         if (!cloze) return [];
-        const options = CHOICE_PATTERNS.has(cloze.pattern)
-          ? clozeOptions(cloze.answerText, cloze.acceptedAnswers, sessionCandidates, `${session._id.toHexString()}:${id}`)
-          : [];
+        const options = clozeOptionsForPattern(cloze.pattern, cloze.answerText, cloze.acceptedAnswers, sessionCandidates, `${session._id.toHexString()}:${id}`);
         const hint = clozeHint(cloze.pattern, cloze.config, cloze.sense, cloze.answerText);
         return [{ id, pattern: cloze.pattern, prompt: cloze.prompt, difficultyLevel: cloze.difficultyLevel, options, hint }];
       }),

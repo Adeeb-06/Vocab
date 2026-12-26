@@ -69,6 +69,26 @@ export function clozeOptions(answer: string, acceptedAnswers: string[], candidat
     .sort((left, right) => hash(`${seed}:option:${normalize(left)}`) - hash(`${seed}:option:${normalize(right)}`) || left.localeCompare(right));
 }
 
+/** Build choices using vocabulary entries only. Keep free typing for phrase answers. */
+export function clozeWordOptions(answer: string, acceptedAnswers: string[], words: string[], seed: string) {
+  const singleWord = (value: string) => /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(value.trim());
+  if (!singleWord(answer)) return [];
+  const options = clozeOptions(answer, acceptedAnswers, words.filter(singleWord), seed);
+  return options.length === OPTION_COUNT ? options : [];
+}
+
+export const CLOZE_CHOICE_PATTERNS = new Set([
+  "multiple_choice", "collocation_blank", "sentence_blank", "synonym_blank", "meaning_blank",
+]);
+
+export function clozeOptionsForPattern(pattern: string, answer: string, acceptedAnswers: string[], words: string[], seed: string) {
+  if (!CLOZE_CHOICE_PATTERNS.has(pattern)) return [];
+  if (pattern === "synonym_blank" || pattern === "meaning_blank") {
+    return clozeWordOptions(answer, acceptedAnswers, words, seed);
+  }
+  return clozeOptions(answer, acceptedAnswers, words, seed);
+}
+
 export function clozeDistractorTerms(words: Array<{
   word: string;
   senses: Array<{ synonyms: string[]; antonyms: string[]; collocations: string[] }>;
