@@ -1,29 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import PwaInstallDialog from "@/components/ui/pwa-install-dialog";
+import { PwaInstallContext, type InstallPromptEvent } from "@/lib/pwa-install-context";
 import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-
-export interface InstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-}
-
-interface PwaInstallContextValue {
-  installPrompt: InstallPromptEvent | null;
-  clearInstallPrompt: () => void;
-}
-
-const PwaInstallContext = createContext<PwaInstallContextValue>({
-  installPrompt: null,
-  clearInstallPrompt: () => undefined,
-});
-
-export function usePwaInstallPrompt() {
-  return useContext(PwaInstallContext);
-}
 
 export default function Providers({
   children,
@@ -64,6 +47,7 @@ export default function Providers({
     <PwaInstallContext.Provider value={{ installPrompt, clearInstallPrompt }}>
       <QueryClientProvider client={queryClient}>
         {children}
+        <PwaInstallDialog />
       </QueryClientProvider>
     </PwaInstallContext.Provider>
   );

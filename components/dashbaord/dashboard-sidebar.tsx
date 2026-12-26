@@ -106,7 +106,7 @@ export default function DashboardSidebar({
               height={207}
               priority
               sizes="(min-width: 1200px) 224px, 208px"
-              className="h-14 w-full max-w-56 object-contain object-left md:hidden lg:block"
+              className="h-auto w-[var(--sidebar-logo-width)] max-w-full object-contain object-left md:hidden lg:block"
             />
           </Link>
           <button

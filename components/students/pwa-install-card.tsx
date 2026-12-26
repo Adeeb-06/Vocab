@@ -2,11 +2,10 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { FiCheck, FiDownload, FiShare, FiSmartphone } from "react-icons/fi";
-import { usePwaInstallPrompt } from "@/app/providers";
+import { usePwaInstallPrompt } from "@/lib/pwa-install-context";
+import { getInstallState, rememberInstalled, subscribeInstallState } from "@/lib/pwa-install";
 
 type MobilePlatform = "ios" | "android" | "other";
-
-let installedFromEvent = false;
 
 function getMobilePlatform(): MobilePlatform | "server" {
   if (typeof navigator === "undefined") return "server";
@@ -18,25 +17,10 @@ function getMobilePlatform(): MobilePlatform | "server" {
   return /Mobile/i.test(userAgent) ? "other" : "server";
 }
 
-function subscribeToInstallState(onChange: () => void) {
-  const handleInstalled = () => {
-    installedFromEvent = true;
-    onChange();
-  };
-  window.addEventListener("appinstalled", handleInstalled);
-  return () => window.removeEventListener("appinstalled", handleInstalled);
-}
-
-function getInstalledState() {
-  return installedFromEvent
-    || window.matchMedia("(display-mode: standalone)").matches
-    || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
-}
-
 export default function PwaInstallCard() {
   const { installPrompt, clearInstallPrompt } = usePwaInstallPrompt();
   const platform = useSyncExternalStore(() => () => undefined, getMobilePlatform, () => "server");
-  const installed = useSyncExternalStore(subscribeToInstallState, getInstalledState, () => false);
+  const installed = useSyncExternalStore(subscribeInstallState, getInstallState, () => "unknown") === "installed";
   const [showSteps, setShowSteps] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -50,7 +34,7 @@ export default function PwaInstallCard() {
       await installPrompt.prompt();
       const choice = await installPrompt.userChoice;
       clearInstallPrompt();
-      if (choice.outcome === "accepted") installedFromEvent = true;
+      if (choice.outcome === "accepted") rememberInstalled();
       else setMessage("You can install KAIROS any time from your browser menu.");
     } catch {
       setMessage("Open your browser menu and choose Install app or Add to Home Screen.");

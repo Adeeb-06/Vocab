@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  /* Adjust the visible KAIROS wordmark widths here. */
+  --sidebar-logo-width: 14rem;
+  --dashboard-logo-width: 9rem;
   /* Change this value to resize the app icon inside every loading animation. */
   --app-loader-icon-size: 68%;
   --background: #F0F4EC;
