@@ -290,7 +290,7 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
             <div className="flex items-center justify-between gap-3 border-b border-border bg-sage/50 px-5 py-3.5 sm:px-7"><span className="text-xs font-semibold text-muted">Fill in the blank</span><span className="rounded-full bg-card px-2.5 py-1 text-[0.68rem] font-bold capitalize text-primary">{patternNames[question.pattern] ?? question.pattern.replaceAll("_", " ")}</span></div>
             <div className="p-5 sm:p-7">
               <p className="break-words text-lg font-semibold leading-8 text-foreground sm:text-xl sm:leading-9">{displayPrompt(question.prompt)}</p>
-              {question.hint && <p role="note" className="mt-4 rounded-xl border border-border bg-soft-orange/45 px-4 py-3 text-sm leading-6 text-foreground"><span className="font-bold text-primary">Hint</span><span className="px-2 text-muted">·</span>{question.hint}</p>}
+              {!hasChoices && question.hint && <p role="note" className="mt-4 rounded-xl border border-border bg-soft-orange/45 px-4 py-3 text-sm leading-6 text-foreground"><span className="font-bold text-primary">Hint</span><span className="px-2 text-muted">·</span>{question.hint}</p>}
               {hasChoices ? (
                 <div role="group" aria-label="Answer choices" className="mt-5 grid gap-2.5 sm:grid-cols-2 sm:gap-3">
                   {questionOptions.map((option, optionIndex) => {
