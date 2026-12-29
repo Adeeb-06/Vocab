@@ -84,7 +84,7 @@ export async function getAccessibleLesson(
   }
 
   const lessonStatus = currentProgress?.status ?? "NOT_STARTED";
-  if (lessonStatus === "NOT_STARTED" && requiresActiveRecallBeforeLesson(
+  if (requiresActiveRecallBeforeLesson(
     await getActiveRecallBacklogDays(userId),
     lessonStatus,
   )) {

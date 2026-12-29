@@ -136,7 +136,11 @@ export async function GET(request: NextRequest) {
     ]);
     let session = loadedSession;
     const dueRecords = progress;
-    const currentSnapshot = snapshotFor(dueRecords);
+    // Keep each scheduled day separate so missed reviews can be finished in order.
+    const eligibleRecords = dueRecords.filter((record) => snapshotFor([record]).length > 0);
+    const reviewDays = [...new Set(eligibleRecords.map((record) => getDhakaDateKey(record.nextReviewAt)))].sort();
+    const nextReviewDay = reviewDays[0] ?? today;
+    const currentSnapshot = snapshotFor(eligibleRecords.filter((record) => getDhakaDateKey(record.nextReviewAt) === nextReviewDay));
     const futureCounts = new Map<string, number>();
     for (const item of futureProgress) {
       const date = getDhakaDateKey(item.nextReviewAt);
@@ -152,7 +156,7 @@ export async function GET(request: NextRequest) {
         { $setOnInsert: {
           _id: new ObjectId(),
           userId,
-          dateKey: today,
+          dateKey: nextReviewDay,
           status: "NOT_STARTED",
           wordIds: currentSnapshot.map((item) => item.wordId),
           reviewSnapshot: currentSnapshot,
@@ -186,9 +190,9 @@ export async function GET(request: NextRequest) {
           });
         }
       }
-    } else if (session.dateKey !== today) {
+    } else if (session.status === "COMPLETED" && currentSnapshot.length > 0) {
       session = await updateSession(sessions, userId, {
-        dateKey: today,
+        dateKey: nextReviewDay,
         status: "NOT_STARTED",
         wordIds: currentSnapshot.map((item) => item.wordId),
         reviewSnapshot: currentSnapshot,
@@ -196,22 +200,14 @@ export async function GET(request: NextRequest) {
         startedAt: null,
         completedAt: null,
       });
-    } else if (session.status === "COMPLETED") {
-      const existingIds = new Set(session.wordIds);
-      const newRecords = dueRecords.filter((item) => !existingIds.has(item.wordId));
-      if (newRecords.length) {
-        const newSnapshot = snapshotFor(newRecords);
-        session = await updateSession(sessions, userId, {
-          status: "NOT_STARTED",
-          wordIds: newSnapshot.map((item) => item.wordId),
-          reviewSnapshot: newSnapshot,
-          sessionState: null,
-          startedAt: null,
-          completedAt: null,
-        });
-      }
-    } else {
+    } else if (session.status === "COMPLETED" && session.dateKey !== today) {
       session = await updateSession(sessions, userId, {
+        dateKey: today, status: "NOT_STARTED", wordIds: [], reviewSnapshot: [],
+        sessionState: null, startedAt: null, completedAt: null,
+      });
+    } else if (session.status === "NOT_STARTED") {
+      session = await updateSession(sessions, userId, {
+        dateKey: nextReviewDay,
         wordIds: currentSnapshot.map((item) => item.wordId),
         reviewSnapshot: currentSnapshot,
       });
@@ -238,6 +234,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       today,
+      reviewDays,
       session: {
         id: session._id.toHexString(),
         dateKey: session.dateKey,
@@ -249,7 +246,7 @@ export async function GET(request: NextRequest) {
       upcoming,
       unavailableWordCount: session.status === "IN_PROGRESS"
         ? 0
-        : Math.max(0, dueRecords.length - snapshot.length),
+        : dueRecords.length - eligibleRecords.length,
     });
   } catch (error) {
     console.error("GET student active recall error:", error);

@@ -17,6 +17,7 @@ export interface ActiveRecallState {
 
 export interface ActiveRecallSessionResponse {
   today: string;
+  reviewDays: string[];
   session: {
     id: string;
     dateKey: string;

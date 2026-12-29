@@ -38,7 +38,7 @@
   --color-muted: var(--muted);
   --color-success: var(--success);
   --color-error: var(--error);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter), var(--font-noto-bengali), Arial, Helvetica, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
@@ -47,7 +47,11 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), var(--font-noto-bengali), Arial, Helvetica, sans-serif;
+}
+
+[lang="bn"] {
+  font-family: var(--font-noto-bengali), var(--font-inter), Arial, Helvetica, sans-serif;
 }
 
 @keyframes answer-correct-pop {
