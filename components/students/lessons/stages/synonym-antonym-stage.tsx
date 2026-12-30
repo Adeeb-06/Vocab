@@ -1,5 +1,7 @@
 "use client";
 
+import { playAnswerSound } from "@/lib/student/answer-sound";
+
 import { useEffect, useMemo, useState } from "react";
 import { FiArrowRight, FiCheck, FiCheckCircle, FiX } from "react-icons/fi";
 import type { LessonResumeState, LessonWord, RelatedWordAnswerResult } from "@/lib/student/lesson-detail";
@@ -111,6 +113,7 @@ export default function SynonymAntonymStage({ words, seed, initialState, onProgr
     const question = questions[index];
     if (!question || !answer || feedback !== null) return;
     const isCorrect = normalized(question.correctAnswer) === normalized(answer);
+    playAnswerSound(isCorrect);
     setFeedback(isCorrect);
     onProgress({ synonymAnswer: answer, synonymFeedback: isCorrect });
   }

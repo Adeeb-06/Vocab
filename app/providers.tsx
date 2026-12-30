@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import PwaInstallDialog from "@/components/ui/pwa-install-dialog";
+import ButtonSound from "@/components/ui/button-sound";
 import { PwaInstallContext, type InstallPromptEvent } from "@/lib/pwa-install-context";
 import {
   QueryClient,
@@ -46,6 +47,7 @@ export default function Providers({
   return (
     <PwaInstallContext.Provider value={{ installPrompt, clearInstallPrompt }}>
       <QueryClientProvider client={queryClient}>
+        <ButtonSound />
         {children}
         <PwaInstallDialog />
       </QueryClientProvider>

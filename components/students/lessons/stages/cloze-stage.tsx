@@ -5,6 +5,7 @@ import { FiArrowLeft, FiArrowRight, FiCheckCircle, FiEye, FiEyeOff, FiRefreshCw 
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
 import type { LessonClozeAssessmentResult, LessonClozeSubmission } from "@/lib/student/lesson-detail";
 import { CLOZE_CHOICE_PATTERNS } from "@/lib/student/cloze-question-utils";
+import { playAnswerSound } from "@/lib/student/answer-sound";
 
 interface Props {
   shuffleKey: string;
@@ -137,6 +138,9 @@ export default function ClozeStage({ shuffleKey, words, submitAnswers, initialSt
           explanation: item.explanation,
           isCorrect: item.isCorrect,
         }));
+
+        // Cloze answers are graded together on the server at submission.
+        playAnswerSound(checkedAnswers.every((item) => item.isCorrect));
 
         setAnswers(checkedAnswers);
         setShowSummary(true);

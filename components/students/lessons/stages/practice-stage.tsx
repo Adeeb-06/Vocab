@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FiArrowRight, FiCheck, FiX } from "react-icons/fi";
 import type { LessonResumeState, LessonWord } from "@/lib/student/lesson-detail";
+import { playAnswerSound } from "@/lib/student/answer-sound";
 
 interface Props {
   words: LessonWord[];
@@ -54,6 +55,7 @@ export default function PracticeStage({ words, initialState, onProgress, onCompl
   function checkAnswer() {
     if (!options.some((option) => option.word === answer)) return;
     const isCorrect = answer.trim().toLocaleLowerCase() === word.word.trim().toLocaleLowerCase();
+    playAnswerSound(isCorrect);
     setFeedback(isCorrect);
     onProgress({ practiceFeedback: isCorrect });
   }
